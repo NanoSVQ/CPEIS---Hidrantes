@@ -313,6 +313,23 @@
   .barra-lista input { flex: 1 1 180px; font-size: 16px; padding-top: 8px; padding-bottom: 8px; }
   .chip.f { padding: 6px 12px; font-size: 14px; }
 
+  /* ===== Ruta de revisión ===== */
+  #mapaRuta { height: 420px; border-radius: 12px; border: 1px solid var(--line); background: var(--campo-bg); z-index: 1; isolation: isolate; margin-top: 12px; }
+  @media (max-width: 699px) { #mapaRuta { height: 330px; } }
+  .nr { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 26px; background: #1e5fd0; color: #fff; border: 2px solid #fff; font: 800 11.5px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .nr.sig { background: var(--naranja); color: #1b1100; }
+  .nr.hecho { background: #5f6b63; opacity: .8; }
+  .lejos .nr.menor { transform: scale(.36); color: transparent; border-width: 4px; }
+  .fila-h .nr { border: 0; box-shadow: none; margin-right: -4px; }
+  .ruta-ini { display: flex; align-items: center; gap: 10px; }
+  .ruta-ini label { flex: none; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .ruta-ini select { flex: 1; min-width: 0; font-size: 15px; padding-top: 8px; padding-bottom: 8px; }
+  .ruta-sig { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--naranja); border-radius: 12px; }
+  .ruta-sig .tx { flex: 1 1 150px; min-width: 0; }
+  .ruta-sig .tx small { display: block; font-size: 12.5px; color: var(--muted); }
+  .ruta-sig .tx b { display: block; font-size: 15.5px; line-height: 1.3; }
+  .ruta-sig .acciones { margin: 0; }
+
   /* ===== Ficha de revisión ===== */
   .ficha-cab { display: flex; align-items: center; gap: 12px; }
   .ficha-cab .tx { flex: 1; min-width: 0; }
@@ -511,7 +528,13 @@
             <option value="id">Por código</option>
             <option value="antigua">Revisión más antigua</option>
             <option value="cerca">Más cercanos a mí</option>
+            <option value="ruta">Ruta de revisión</option>
           </select>
+        </div>
+        <div id="revRuta" hidden>
+          <div id="rutaDatos"></div>
+          <div id="mapaRuta"></div>
+          <div id="rutaPie"></div>
         </div>
         <div class="ayuda" id="revCuenta"></div>
         <ul class="lista-h" id="revItems"></ul>
@@ -639,12 +662,212 @@
 <!-- Petición original (se incluye al exportar las ideas en TXT) -->
 <script type="text/plain" id="promptOriginal">Revisa el drive, ahi encontraras una hoja de calculo llamada Marchena. Hidrantes que sera soporte para un aplicativo que permitirá acceder al mapa de hidrantes que tengo en google my maps: [enlace omitido: está en la pestaña Configuración de la hoja] la idea es copiar la estetica de HTML creado anteriormente como el de CPEIS Check list, para operar inter operar con el mapa y hacer mas funciones. Inicialmente se me ocurre que tendriamos un primer tab, que integraria un visor del mapa de hidrantes (al abrir nos pedirá el link o debemos ver como hacerlo ya que posteriormente el mapa estara como privado), una segunda tab "Revision" de forma que durante Enero, Abril, Julio y Octubre, se hace una revision de los campos que procedan, actualizando los datos anteriores y quedando como validos los ultimos. Una tercera Tab Informe, que mostrará un informe de la situacion actual de la red de hidrantes del municipio. Una ultima cuarta tab que lo que hace es crear el documento que redacta todas las incidencias que deben ser comunicadas al ayto para ser solventadas. Como integrarlo en un repositorio de github, y tal lo tengo controlado. Dame los archivos como anteriormente hicistes con los otros aplicativos y si tengo dudas, te lo indico. Entiendo que tienes acceso al map de google my maps, a la hoja de calculo y a los anteriores aplicativos en el ambioto del servicio contra incendio para implementar esto y que tenga una estetica similar
 
-[Decisión 20261219] El mapa lo dibuja la app con las coordenadas de la hoja (pestaña Datos), no con el visor de Google: incrustar un mapa de My Maps exige que sea público. El enlace de My Maps y los datos se sirven desde Apps Script con token y no están en el repositorio. My Maps no tiene API de escritura: después de cada campaña se vuelca la hoja con «Volver a importar → Actualizar los elementos que coinciden» (id con id).</script>
+[Decisión 20261219] El mapa lo dibuja la app con las coordenadas de la hoja (pestaña Datos), no con el visor de Google: incrustar un mapa de My Maps exige que sea público. El enlace de My Maps y los datos se sirven desde Apps Script con token y no están en el repositorio. My Maps no tiene API de escritura: después de cada campaña se vuelca la hoja con «Volver a importar → Actualizar los elementos que coinciden» (id con id).
+
+[Ampliación 20261219] En la tab revision diferentes formas de ordenarlos, crea una nueva que se denomine Ruta de revision, lo que debes hacer es visualizar cual seria la forma mas optima de revisar a pie, haciendo el recorrido mas corto y ordenarlos, de forma que se inicia en uno para llegar hasta el final...
+
+[Decisión 20261219] La ruta se calcula en el propio dispositivo con las calles de OpenStreetMap incluidas en la app; no se envían las posiciones de los hidrantes a ningún servicio.</script>
 <script src="leaflet.js"></script>
+<script>
+/* Calles de Marchena para calcular la ruta a pie de la revisión.
+ * Solo contiene calles y caminos: aquí no hay ningún dato de los hidrantes.
+ * Datos: © colaboradores de OpenStreetMap, licencia ODbL (https://www.openstreetmap.org/copyright). Copia del 19/12/2026.
+ * nodos: 4 caracteres por punto (latitud y longitud desde «origen», en cienmilésimas de grado). vias: 2 caracteres por punto. */
+window.CALLES = {"origen":[37.306,-5.434],"nodos":"ZDIwZIIFZGHlZCH1Z9GUZ6FxbgbFbhbNbcc4bVcxbWdJdshIdOgHccebbzdp0uZx79gj8wj6AGlPYhKMY3KDXaJyX4JgWsJRWdJ8WaJ4WPIrW1ILVmH_e6Eme5Eve5EyduGWdnHNY7UtXPTyX6TZXJHaZyVBa7VcaFWMaMWZaxX8bYXlW6GiWEGqX3GlXDGoXHGyXFHBjGNpinNgTDMCSoNxYYRAZ0QsZYQccmOccPN_biNab8NMafNGaVNEa5MrZNM5YgLLhqCthwDFhzDTi3Dti6E1h-FYhqGFhpGLVBQQULQ_TrR5fHTceTUBeRUDeIUNdnUyddVBdFVmc_WJcrWmTZMMTAO2UmJaUWKtbhQNb6PXa0O7R5H3R2ITQzIkSAKPSUKVSvKcTFKhTVKmTzKpUzKzVBL1NGKMNcKNOYKoPAKyPpKtQDKpQGKoQdKlQoKjR0KhRGKfRRKeRgKdRkKcS6KaitN7iiO7ifOPjFNzk9OVT3LTUpMFYHHgYLH-drEgdqEpdpEuhqLVhaM2XqH9WlHUZqLeaNLEXXIUVnG_UtIKjBQcj6Qbj3QaijQMhzPkhGPWh6PTfuP4eBOQeTOKgcMlgmMnU-LeTHKxWfWSW0VZVhV5VWUQVOTpYeL6X0LeWFLwVqMCVRMrV1O8UrOhZ9OmZiOQVlN-XKNSXlNIYxMsdLSucaSjcCSlbgSbUlMsSwM4g5ScfxSbfRSberSfbiOmVVK3VwKGWKK3WUJ-WuJpRQIwRTG_YcQvX3PkWYPYVtPUi_LjhTKVRLOsRfP4S1PRS3PWSDP-SIQDSdRFSwSlYpQCYYQ1hbN0hUNdhRNuT7GXT4GkS-HGQhIVQiH7ehGreUGme8GbUuXmUNWLU2VfeVHWdrHNdXHJdDHFYfXgY6W-YHajYfaGZNZlctW_cfXocSYTPcIaQJIVQpIXR6ItfIFBfFFJf4FyiNN6iPNJiEOJX6ULWfUyVNWAjMNPjBO0j9OGj6OWWuRNWAQ5VfQLVyR8WDQ_WWRafiPJf5PmaCWkZEYMXjZnUJGZUDH5U7HaU0I9T-IFTvIhToJETBSdTGSwTtU3UOUvVCVqVrXAaMSYbPTMb-Tkd0UHdTSCdDRscmQzcZQPeOYJeKYIdAWrZgcqZUcXZEc8YwbhYhbMYXb7YTb0WpTwV1UbV6UxVGV1VOUzVSV8egRBeGROdwRfdaS1dITBh-N7hoOCjBQNjGQNjSQNjXQEjVP_jlPNjvP0hGL3iWM1Z9TpYbSqZrJAaUJVayJzc4KucEKyceLsciM2d3N8VCGtV8GzUWHxSjLKSdLmSXM9UHORUSNoUfN9VXJdVEJOUHTkUvTNWgTCWvT2XESJeqFFesF8etF2iHMUh0LjZ0W7cyIzc-Idc_IRd3Htd7HMdCGiX1RyXeSzY0TQYmUCZdTKaGUUaYUuayVSbmW4cLWkUhIoUcIyUcJ8VkSBVYRDWLWlWkXFXiYHX1YubbUNc2UrcfVFbgIvc2KRVxJQVYJ2VFIkeWX4e0WtdVWoXEIAdPJAd_J6e4J3eII-eSIxfMIbg5IVgEIagaIojBLFiuL0iXKjiAKSheK0UMIQUHJ7UBJdbaN0awM2a4KkZTJyY_JWkGNyQJHIWHHFeQEtePE_eOF4RNQPRLQKRGQNQWQtUSbvTvb0MSh6LwgIAbEj91D7ffTCWGbzUrd1UUdZT8eVTYf3XBGJXEGQdwhSexhIgbhXipipjZj0l7izmajbobM2nALAAdFsB2FBBgEACKD6C_C2qoYVpYYamMYYm2Ycfu8FgA78gp5Ih63ZhG1ADnGLBEDi9hC6NNV6LZVAIKVWHuVhfvGYfFHufEI4NNcLORd_eKI9dlI1dOHybsHcaxHPboE9c5CGcDBUmoZUnOaSoucXpbdJphdwpefCpug3e6TpdXTHRqayRab2QxbaQOc7PmcpP2dXOkdmOjdoONe3NleYNhebLYgiKuhLKMhkIVj1HtjZHFkEFWmYEunEEHnvDToxDbo-Dfp4DcpHADFKByCaCZBc9yFl8NE76gGm7iFAALB4B0A3FbEeF0FmEjGMC7GJAMGIc_NmcfNUcKMUNHiTMqitMCjELAjdJLksWocQWbcDWPbSV-aAVrZkVNZ8deLQdNL9cjJ_LtaKMVZjNFYyNsZsOpbJWnbEXIaiWJZFWBZRfV9WeDCqdVEYL2XTQ4QeQ-PiRFOgdBCZdNB5csAyMSb9KYYFLdkkLnlFM6llSKOdRjOwqDHkpSHqkWH_kGH-j-HpjuHkjhHLjPGeP-a7PRafdrCkcfCPP1YhJul_JilcIvjwVpajTicaSYdPS5dDRPcVR8Q4NubmMyckMvcnKmigLQiCPSTpP9T_OXULNlUuN3VRMNV-LhWbNsjONNjpMjkDhBHTgtHEgYG_gKGrg6GhZWa5ZhaUZrarTAbjSEaI8-GU8AGm6-GyUYaVSvbzMlLuMWMDMWMJO1N_OOOPOVObLTLmLbLgLdLVLYLNLPLKLJLQLGLZLJLiSlUQSMTWSBS_RqWRROWtR9X6NaM2MiKIN1LySuZcBepLBgpYBdq5bWSVbfRmbkRCbvQua8SoZ2TwYDUmcYPcc9PzbDQlYIRRYURFZDSBa1SgcBVTc1U_dFTYUlXxUIYKS-ZVQ_dqQTgTQKh6QAhdPOjQP1joRATJTNUbTHUWS8UdPqTpP7TlOrThOkTgOfTfMPSzLZSkIrRvISRmZIWZZuV5b3URbfLVdIMGdsKkdCLOcxOYXuRfYLT4acRwatRSb1RaeoPweSQ1ebQjf4QSTtOHTMO6SuNzSXNsSQNqS9NjRnNaRGNNXJOMUTPMUFPcU7PlTTQTT8QrSzR3XtGAONMDRBOYP9OgOEOZRNOXNbOkMWOkJsP3HoP1HHP5FLPhEtQ0EfQPU0QjUEQUUmQ2UnR1UVRFTyRPTaRETSREVPQcX9RwVcQJZ_PBZuP9ZoPJZgQRYnQHZWQTXfRlXWR9XLR4X8QkWXPifXU2fvUya-GwbrH6bqH6aJGnZvGTZbG4ZOFgZ4FedWOve0OYe0Nme4NyeDO3e4KpeDL9eILXe8MIdsMudrNGNNXaMjY9O4WyOUZEGDWLDBWzCQXFBGXdBAXfAWXtAEY59yYf8pZy8DaS6LbI5Ac64ocQ4Jc_UrM8V3MBVbLdWGL4WUKrWgKTWgKOdNEXdNEhdMEndGFOdAG1c4FmayFWb2Eub8EHcFEXRrI2SmILcHEHcFERbTGWbYG5RaJlSJJ_STJSRSJAbJGUbNG3RrGzRrHVRqIdSgIubrGsb-GHYUHvc9F8YkGpY_I8YgHvStHpbFG1bEGBbBGSbDGHbEGBbBGEc0G9XxGHZ7H3g1Kfg3KhgCLHguLifBMefGMhfMMlf7M_ekNveuNhf2NPf9N8fXMNfiL-fzLNg5L6g9KzgJL1evNTe_NUf0NHeuNIgVKdgUKeg6LTfrM4fVMrfBNXfWMGfQMDfMMGfLMNfOMSfUMSeoNjetNaenNdf3N9f1N1fpLFgCKHgEKJfyK-efNsXDMagYKVg4Kwg7L1fzL6b_XEcBXIbfY4bnaTcgWjcWWVbQV0X1c6WlcUVVXKWpYfXQZKdrKGdmK0axItbDItYTFmYSFbgGO3gFO7dLP0dyNle4N_dvOLdaOicYPIcgPWdBP0crOdccPIcfPMcydCdBdTZabpZeblZWb8ZYbGZcbOZgbWZsbXZvbfZrbpZlbqZdbeaIbca0atZ3bfZdcRZzc0ZubuWqKYX3K1WpJhWUJKW1IqbVe4bberbmfUbsgzaxlwadnba8p8i_POivPCijO_hsOkhPORhFOzgbSNgNSZgcQygtQNhEPchtRDULG_UQH2UUH5UjGlUZGgUPGfUFHSURJhUlGbeyJtf8JweoJreoKNeiKieqKmezKNhEMvh7NWjXJNbnIBk2LOjVMtigCpiuCwjPD_jvFPjJGMekJqeSJjeCJce2K9j9HvbKI5kFM9jtN5euJsheCkgqD4gyDah3Dde2JFarH_jLIdljIzlhJHmBJamIJYmNJNmKJGeYJHenJVevJjlbIulRIhkdIAjgJwifMNiNMsj6MfkVNTkaNPjtKgj0HNinH9eAKZevKvf0Kqf8KWfNInb1NLauNWalNKhzDwhrDzhDEDeSJghqJXgmIwgjIujcOrcBQ1ciPecVPjcWPqcYPtcCQ4cgPpcqPscoPpcwQFcwQ3csPwczQ7crPncgPncqQ4ciQBSHPGSVQ6T_NqMMLGL-KxSmPUScK3NUMZNIMPUONmSWP5THOcVOKOU2P6TrPLRBM4RKLfRVL8RcMFQkLvQKLlTrNmTyNQU3NgOKLcRRMpTOPoT3PKT7OoTUOhTcOsSLLBSELdMvLwO6NIOBMhThOoTqOpU6M-S8M0R1KnUAMpOCMBQxIyZpFfZqFWPEHqPMI1PUICOnJrPAJHOIJVOGJcPEIfPVIOO0JGN-JMO4JROJJNOLJEOMJ4O3JXO1JcObJrOcJlPYIxP3J1OGJFODJBNnJGOfJeRzGsRoGqRzGpRoGoRoGlRyGkRyGdOIJ3OcKSPYIpPcJVPMJUP5IsPJIeO7RfOSRiPHSBMPRiN7SMO-S-OfU2H1RLH9RcIhS3PlRAKpR6LYRKN1QtMQQtNRQlO2QfLmTYLMUmNzPzO9S9LIUMLXQKeVUKeOURf2Vge7TQe7Tge5TldaTIeATPeESuepVvedVmeBV-fKQof7RPf8RcenSGeHRseJS3eESSf_SwfsTDeoPtfTR3eOP_ZcOKZ5NoOwdLXohdYKhIYzgdYLexZeggZrfHaKfpTmjVUdj0XWgxYphcXzi5ZadbZVdgZEdxYueKZBejZXeJZsdvU1kITViiPJknTniYUGiGX1gGX9gBY6iSXjhQX1fuZSf4ZkfRa3e-XZfoaKezagfKWTigWNiOXahWY0fKZIh4YwhTZzgIb5elYgeZVJJqVCJlVAKJfjPQfoPJg4PTg6PNgAPPg8PVgUPigYPsgNQRg1Qef_QafjQogGQ9g6PuZfdDZRdZYjcuYjchX-biZPcjYpeQXqfXYxhdYqhUYkX6ZJd_ZAdpZ4diXefKZpegbrcDboc9bndabndWbjdLbUdLbPdWbTdjbedmbhdkYqcuXVcsXEcnWhcQViaJV7YZTkWfTJW6SEUlRmUBQURQOvPJbuc6d7cUdyceYXQBYpQ8eaSbeJSUe0SMf1RdZRbZZkc2a6biZxbQZpbCZsOEZzO7ZsO1ZfOLZiOOXoXMYKY1eXSvOzkGOskAOjkBOQkpNVlLILnbEdp9E1pPDzpRhqGbh-GjigG_ipH7hsGXheGNhcGThdGZhhGegvEehQF-hYGEgjCJgeCggpDJgdDwgPEbhIFveINyfjKrfsKif_DZfuDtf-E4fJHwgBHCgDHEfmIEfXI4f-IOgRHPgOHMfOIQfGI1drHSaoEtaiEradF9aeEqiePTdrCWeHBOdrBDdfCTdnCUdHIiaZFiagFjdHG7bB91Xg8SaWFhYGBYaaBudYIpeAIjhQSChSSFhJSLhBS6h6SAh4S7h6S5h3S1h1Ryg_R-gzRvh0Rsh8RTgSR8gJRZgCRfgRS5geS8glS0gpRygsR_gfSKj3QqirS1izS5fbQSgkSSgdSIgqS6hCRXdGZ_d9Z-d0ZvcyZtdDYtdtZFIPfeJ1fKJGfOJWfgJhgBF8jlEsjVEnj5EUiHE8i6Q6IkQFKdI6d6JycrKFcrM7cqMocgIEgQJ9fjIxf2JTdyJmdbJyczChc1BQZiB5ZOAkZ9HeeCHEebFSgfEyhJEFhvDIjbDAjvCFleBnm5BTmVR3LcRGLiR9M1QxLxQvLnR4LlL4eDBfdlBidyBcfKBifX8ufV8ffZ8ZfR6mfQ6afX9WjY9qid9kiQ9qhtA4gG90hf9CgARWKtRcKhRTKhRTKsEDZpEdZeF0bME1bmDwc3E1clDwdXEYec7FgH8sgBAkg6BBfqDNf1Dff0EseRFTdtG1dWGTdOHXdGIRcKJlZ_K5ZHKKYaKdXvK-XELvWA8fbE9xa2F-hoGHiFGujdC_gXF8fKQTIqQnKZAoiJ8wexB1TPC1UF9xUt8qVV4CYk3pYH1YWW1CVZ14Uh1bTfEDR2E1R7DKRyDES5CnSqCgT1CITgBqUwBPVnAdXBD1RACXR8BXRKAkRa9iRr9IRx97Rz8eS26qSj5oSv4RTa2fTV9DRj9ART92RC8jQn8pQG8pPE8mOq6scYBMSp9jYK8mYU8HYX7fYR7GYU6WYe6AYa5MYf1-ZR1PZi1GZq8bQq2mNr2rQd31Ri2hRk2TRuBqR-C1S9CNSTCHSBCJRv5-ah9GRJD1RE0VNe5CN-9AOwDYPxAUQhAXQcAOPVAHPJ9OPJBzVv6dWL8XU_8zVp9GWUBVYSA_VL8YW-8CWEDCRe9FPC9lQn6aa79WRNIhLKIrL2IyKlIyKYJ3KIB2X6FmJTGgJ0GoInGmIYGfING4HxEcH0EWGpKjLpJjLyIuMPHmNYFJPWJEJsJrL6L5LpFDQhDTS4LCM0LuMFLxMaMPN4MQO5JMLVCiTEhZFshRFNhHEsh8ELhxF6hoEfhyEbhsFiheG9hjG9hwF9hkFEhoFSh_EXbQRabXRJe3OaeBOUe6OKd_OOfAOhbORePKgRPUgKPhgMPzgfQ9g-K7tZL2s1M7q2MlnUNNlyO4lKOekyOmkkQHqLPPpnNpofIbTlInUFOjWOCMj4WgchWpeJXKfSXOfcPIEtO4E6O1DlXT3UXi3hXU2FXp2GOd8ZMx8nQ5H0PxGJPOFWPCEcOlAYOH4QOC4NNf4ONa4JMs4IXniRZCl4aDleb4rLamo0OxqiiUrlhtqRhjq3h1oNiDrohkqyhQqCfJqIgcqSh4qMPaleR5kqDCpcD1pqD7oeCPncB1l_9gjoC5q4BspxDRpGD3ozAYlvECrxDkqeDjpsBaqPABq-9DrN75rz6xs06gs54xsY3-t0CzprCQq4E8tJDPsUCRrFCEr7Bpr0BmquBnqfByqfCTqvBaqIBQqFBFq0BGpAAgnfA7lx9UkW8ljB76g_6GgE5rfm5ifc3odPCMq6EAqWEjt4DFprDUp_EUoC6Xqs66oj5hmh5AlJ4kjy4Hj748ij2flK2Xl530ke57iQ4pht8An-92oy4Yp358om5eoU2hk23fln3dlw3Fm73GmK1ClB3cjP4mi05MhE5vgm61gc67gL6bt66wsI74rn79rd7RrH8Cpy8kpG9znv94r78iqz8HqY8BqM4qnsAWsEAWsVAjsfAqscWNZ8WSZ3b_S9aVT0afSraXSiaPSrQoKfR6LZKeK7KzJjL8JdLIJJLeJrLwK8LsKBLmKLLYKjLNKtLIKsL3KYKmKKLcK6LUJyLLJlLoL6LAKLLLK9M7KnKxK9L1K7LAJxLOKdOgKSPBKYPnKURxUtS9UqRiUHRnUcRFV6ROVNTDWKTbWsT4WUTTX0aIY-aybcZCOUYbKmdlHRaHDqbQE4f7F7esGnekGjeFNweSNtfpKvf_Keg0KThfGthrGphxGri1GbfJSIetSUevScfLSRQoITR7IyR5IUS0GzPYHve7GRdVEpe8F0f1FKb-B3a-AsajB3cMB0cIBQjWPUjGOckAPAhUN_jKNKi_NDiXN1kMOkkhOckZNvOtf2WccfVWdbT0fVSBgDRQhAQkgVZ6chO4fPPKeiNlflYGbQS1dpRve4D_nfE7nnEHnbERnQEbnEEln3EDnEELn1DVlxE6nSGybJH8bnKvfQKTgcbbRhbgRLOykgPEkhRMlfg_Jxh3J_hXKKh8JshbKAMbKHSdJBLrLUI_JhG2HRFFG-BGGfAZGh9cGq9YGr8MH1pZUvngULnpjCntjsnCknm-mvmVowkWslkRtFkDtLjutKifrbiVrSiFqzi9qMi4qHpyduqreLnAjcnejSp-f-qPfyqeg1qqkYqSlZnJotkptYj1sqUKYO6Af58kiY5pfW63fD3Udk2zd_2Leg27et1te_1Rf68C178t2y9_5OBP7dC78_DLAXGaDeH2EDIUHTIoIL2Ef93Lfc2EfN2FeT3qfq5PgA1nqk2dqD2kqG39rJ3PrZiFNBYGPyYEPUY2OPfjTKfUTrfNTZfzTQQwGkQNGsPdHLOYIJZMWgS81wVc9ViEDFiDDGiLDDiKDDi3DQiEDMiADNiiFBiqF7hwBUhnBXhoBXpNMLieHRgrMFgnM-gwNXh4NphUOKhsOaikOsj0P8j8PWjAQlipSQifSaiLSnhsTIedWNeXW_eGYeccaocCb3iU5vif5YjE3Njk1Dk01Ckx1dTgiEWqfrWnf_Wog3Wtg8Wxg7Tci3UNhdYgdzYpdulRK2kvJYkoJEn5MdnEOWnIQLnWVdnLWGmgX_mMYQlJYDknXdkSXSk1XKhGXRgfYMgzZPjWXDjBXAhlXWhUXWfuWoecX0WKB1X5C9XVCfYdDOYxDXXW7Gk2IHk8IEk5Igk2ILjeHajjHajtHtjwI9kCIbjiHojQGwjKH-jOIMjHHxjkHljqIBifGsj1Gpj2GvYxe3YtdzZOdKZAcuZ3d5ZVd0ZMcvZ5dEZGdLZXdAZzcqZyckZcdDZsc-akd9aod3atcybKdAbQd7bebQcIb8coaleEYveVYEejWPewVyitSVj4S3jGQmjCPRj1O_idOhhwOVhaOGhDNth0NWguN4bDdIaYc-a7cqU6h-PIkSa0cca9cha5ccmdCemiCkmvCkC9qIDkpRDnpgP0kMOakUOzk2OjkjO_kcOgdcaEcSaYcvaHcNaZcogiIkhVGygfIjgdIkgZIrgeIxfwKWfxKMgSJCfxKffpKWfnKbffKpbAbSOckJC6qWDGpN9SGR9BGn6IHP54HK4eHB2FG90eFN9nGf9fGZ9gGA9oFzA8GGigMAiPMbY-ETYyDyZ0DxbRDzbPEEZ7DiZ2ETfLFMf4FEhvGIhRGGh3G4fbFEf8F2","vias":"000102030405 060708090A 0B0C 0C0D0E 0F0G0H0I 0J0K0L0M0N0O0P0Q0R0S 0T0U0V0W0X 0Y0Z0a 0b0Q 0c0d0e0f0g0h 0i0j0k0l0m0n 0o0p 0q0r 0s0t0u 0v0w0x0y0z0-0_1011 1213141516171819 1A1B1C 1D1E1F1G1H1I1J1K1L 1M1N 1O1P 1Q1R1S 1T1U1V 1W1X1Y1Z1a1b1P1c1d 1e1f1g1h1i1j1k1l1m1n1o1p1q1r1s 1t0p1u1v 1w1x 1y1z 1-1_0L 202122 2324 250n260R 102728 290N 2A2B 2C2D2E2F2G2H2I2J 2K2L2M2N 2O2P1Z 2Q2R2S2T2U 2V2W2X2Y2Z2a2b 2c2d1S0- 2a2e2f2g2h 2i2j2k2l 2m1M0q2n 2o2p2q2r 2s1R 2t2u2v2w2x0M 2y2z 2-2_30312b 3233 3435363738393A3B 3C3D 3E3F3G 3H3I3J 3K3L 3M3N3O 3P3Q3R 3S3T0X3U3V 3W3X 3Y3Z3a 1L3b3c3d 3e3f3K3g1V3h2y 3i3j3k 3l3m3n 0Z3o3p2R3q 3r0o1w3s3t3u 3v3w3x3y3z3-3v 2J3_40 0f414243 4445464748494A1a 4B4C4D4E4F3q4G 4H4I4J4K1H 4L4M4N4O 4P4Q4R 4S4T4U4V4W4X4Y3Y 3o4Z2T4a4b4c4d4e2S 4f4g4h4i4L2i4j 4k4l 4m4n4o4p4q4r4s 4t234u 4v4w 4x4y4z4-4_505152 535455 1Y565758 595A5B2m 5C5D 4D5E5F5G5H5I 5J5K5L 5M245N 5O0c 5P5Q5R5S5T5U 5V5I5W5X5Y 5Z5a5b5c5d5e 5D5f5g5h5D 5i5j 5k5l5m5n 4J5o5p5q1J 5r5s4_ 2w5t5u5v 5w5x5y4R1L 5z0P 5-5_60616263646566 6768696A6B 6C6D6E 4u5M 6F6G286H6I6J 6K1x 6L3f 6M0S 6N6O6P 386Q6R6S6T 6U6V 6W6X 6Y6Z 6a2q 6b6c6d6e6f 6g6h02 6i6j6k6l6m6n6o 6p6q 6r6s6t6u6v 6w6x6y6z 6-6_707172 736t7475 76777879 7A7B7C63 7D7E 7F7G7H5S7I7J03 7K7L7M 6z7N7O7P7Q7R7S7T 1E7U7V4j 7W7X7Y7Z7a7b7c7d7E7e7f7g6X7h7i7j7k7l7m7n7o7p7q7r7s7t 7u6Y747v7w 7x7y 7z7-7y6Z757_807w6v818283738485 86878851 898A8B8C8D 8E8F8G8H8I8J 8K8L8M5s 846s 8N8O8P8Q8R7a 8S8T8U8V 6-8W8X8Y 8Z8O 8a8b348c 8d8e8f 8g8N8h 8i8j8k 8l8m35 8n8o8p8q8r8s8t8u 8v8w8R 8X8x8d8y7L 8z8v7Y 8-8_8D907k 916U92939495 6S968b 826u 8V8S 977D9899 909A9B6W 9C9D9E9F769G9H9I8Z8h 9J9K9L8i 9M9N9O9P9Q7A3k 3a9R9S9T 7v7_ 9U9V 7-9W9X9Y7z 9Z6V9U9a 9b9c9d9e9f9g 9h9i9j9k9l9m9n9o9h 9p9q9r 9s9t9u 9v1e 9w9x 9y9t 0I9z9-9_ A0A1A2A34O A45Z4vA55YA60Y A7A81QA9 0z2sA7 AAAB0s 4HA4 AAACADA4 1KAEAF5p 4jAG4K AHAIAJ9y9V7W95AKALAMANAOAP AQ9r3B 3RARAS9pAT AQAU9CAVAWAXAYAZAaAbAc A65OAd 5d0g 5aAe 0cAeA5 5bAf 886F0y 0J6J00 0_6GAg4- 52Ah8KAi 50Aj8L Ak8652 4wAl 5W0a AC4w 4wAm 0tAn AoAp AqArAsAtAq 2b59AuAv1NAw0rAxAyAzA-A_ 2_B02f 2bB1B2B3B4B5B63A 6gB705 A_B8 A_B98c 8cBA9gBB 8cBCAy BBBDBEBFBGBHBIBJBK 9637 1CBLBMBN BOBPBQ1C 1CBRBSB5 5jBT1ABNB2 3vBU BVB1 3xBV BWBXBYBZ0u BaBb0u BcBdBeBfBg30 BhBi 7JBj 7IBk 5TBkBlBjBmBnBoBpBq BrBs BtBuBv AiBwBxByBzB-B_ BtB_ C09H C1C0C2 7Z8wC3 9IC18P 79C4C5C6C7C8C9CACBCCCDCECFCGCH CICJCKCLCMCNCO2v CPCQCRCSCTCUCVCWCXCYCR CZCa49 CbCcCY CdCe CfCg ChCi CjCk ClCmCZCnCo4A CpCq Cr1_ CWCsCS Ct04 01CuCvCr CmCw47 BlCp CxCy CzC- C_CyD0C-C_ D1CU CqD1 B7D2CtD3 CYCsCU D4D5 D6D75N D8D9DA DBD9 DCDDDEDFDADGDHDIDJDKDL DMDNDEDODPDM DQDRDLD6DSDTDUDV DWDXDYDZDaDbDGDW DcDDDdDeDc DBDFDfDgDB DSDIDh DdDM DiDjD5DkDhDYD8DgDPDeDlDC 2fDm2W0L DODf DHDT DADU DEDV DjDnDR DoDpDJDqDkDo DrDs3c Dt3d 06Du 1LDvDwDxAfA4 3YDy8EDz D-D_5nE0433Y AiE1E25-5P5r 004xE3E45r E5E6 E7E8 E9Br EAEBECEDEA E9Ak0vEEA7EFE9 EGEHEIEJEG EKEL 4UEMEN EOEPEQER ERESETEUEVENEWER EXEYEPEZEaEbEX EUEcEb CNEdEe2x 5v2B5546 2xEf 463J 0OEg 5t2u EfEgEh EiEjEkElEmEnEo 2EEpEqErEsEtEu EvEw2o 2IEu ExEy Ez2H EyEz E-Ey E_F0F1F2F3F4E_F5F1 6C48 F66E1b F0F3 F754 5h6D 5f6C F8F9 FAFBFCFDFEF8 FFFG3F FH68 FI7I FJFK FLFMFNFOFP8u FQFRFSFTE1 6AFU E4FV FWFX FYF8 12FZFaFbFc 6g0i 5_FdE2 FeFVFI5R Ff69 FgFhFiFjFkFlFg 62FmFnFoFY FpFqFr8p FpFg Fs6732FtFu3l 5rFI FtFvFKFXFwFxFWFJFyFsFHFfFUFzF- F_G0G1G2F9G363 G4G5G6G4 15G7G8G9Fc13 61GA FQFAFY 7JFe FRF_ GBGCGD 4rGE GFA8EFGGGHGIGJGKGF GLGI GMGN GOGP GPGQ GQGM GNGL GRGSGTGUGVGR 36GWGX39 GYAu GZGa AwGbB4 1XGc GdGe 5AGf GgGW GhAv 2m1zCI2O1dGi2t5C5u GjGk GlGmGn1q GoGlGpGq1j GrGsGfGtGYGr Gp1l B8GuGv GkGwGxGyGhGzG- 1pGn G_5657H0G_ GeH1 H2GdH3 G-H4H5Gj H65B 58H7A- 1nH8 H9H6Gs 9eH2H3HA 1VHB1o HCHD HEHFHG 3I45 HHHI HJHK HLHM HNHOHPHQHRHSHF HTHUHVHWHKHT HXHYHRHZHaHNHbHE HPHT HQHJHcHHHW ClHdHeHfHgHhHiHj HaHkHS HHHl HGHMHmHXHnHoHIHYHpHLHqHm 6VAJ 1gHl HrHsHt HrHu HvHw AWHx HyHzH-Ab 8aH_HtHwAX I0I1 BEI2 AZHuI3I2I4I5 9DAV I6I777 I8I5HrI9 9EHxAY IAI7 IBI1Aa IC1F1GIDIC IDIE IFIGIHIIIF IJ7V IKIJIG7U ILIMIN1I IOIPIQ IR2r ISITIU 2pIV IVIW IXIOIY2p 40IXIZGO4O 2dIa 997f IaIb 8O97Ic7b IdIeIf IgIh IiIj IkIlIm InIo IpIqIrIs ItIuIv IwIkIx IyIxIzI-I_J0 J1IoIdJ2ImJ0J3 IsItJ4J5IiJ6 IeJ7 J8J9 JAJBJCJ2 JDIfJE JFJEIhJGIjJ9JH JIJG JJJK1cJLJJ JLGi JMJNJOJPJQJRJSJTJUJVJWJXJYJZJM IvIp JaJbIq JcJdJe JfJa JHIv IsJgJIIgJDJh 9R4Y JiJFJjInJi JkAd IrJl 4W9S IrJmJn JhJo JpJ4 JqJr08 JsJtJu0AJvJwJxJyJzJs J-JcJ_K0DzK16b91K28JK3AHK4K5K6ATK7AQK88aK9BB9i JrKAKBKC KD3DKEBaKD 2rKFKGIUKH4i Am5X 2qIQKI4fIZ KJEMKKEcKLKMKNEQKJ KOKPKQKRKSKO 5O3X 3XKT KTKU3W KMES KVKFKGIKKV KWKXKY KZKa8kKbKcKdKe KfKgKhKi FyFv Kj19KkKlKmKnKfKj KoKpKqKk KrKsKtKuKvKwKp BvKxKyKz K-Ku K_L0Kv 7BL1 9PL2L3L4 L59Q L6L7L89O L6L9LAL1L5L4L6 L664 3TLB LCLDLELF EuLG2F LHLILJLKLLLH LM7H 8xLL LNLO 5ULPCT LQLR LSLN 8eLJ LTLU 659N 5QLMLVLW LXLYLZLaLbLcLdLeLfLgLhLiLX LjExLkLlLmLnLoLpLqLrLj LsEv IYJX LtLuLv LwJZ 2DLt LbLxLsLyLzLpLqLrLjL-LiLhLgLfLeLdLcLb L_M0 M0M1 M1M2M3M4 M5M6M7M8M9 MAMBMCMDME MFMG MHMIMJMKML98 MMMNM6MOMPMQMRMI MSMTMUMVCB MHMWMXMYMZMaMEMbMcMdMeMf MgMhMiMjMkMlMg MmMJ MnMoMpMq MrMsMtMuMv MwMxMyMzM- MzM_N0 N1N2N3N4N1 N5N6N7N8N9NANBNC NDNEN0M-NFNGMqNHNINCNJNKNLNMNNMHNONPNQNRNSNTNU76 NVNWMV MYNXNYNZ7m NaNbNJ NcNd NeNG NfMrNE NgNh NiNj NkNlNmNnNoNp BKNqNrNsNtNuNvNwNhNxNyNzCA NrN-N_O0O1O2O3O4O5O6O7O8O9Np O3OAOBOCODOEOFOG OHCE OINw CAOJOKOLOMONOOOPOQNkOROSOT OUOD OVOWOXOYOZO9 OaObOcNu OcOdOe OfOQ OBOg ObOeOh OiOVOjOGOkOl OmOnOoOpOq O4OA OrC6 OsON OtNjOuOv OwC8 OxNy OKOyOzOu N-OhO-Nt OkO_OqP0OmO1 P1OP O2P2OgOC P3P4P5P6P7 P8C7 P9PAPBPCPDPEPFPG PHPIPJPKPLBJ PMP7PNPHPO9o PLBI AcHyPPBKOl PQNs PHPR NqPP POPRPSPTPUPVBE PWP4 NvPX PYPZPaPbG9 PcPdPePc PfPYPgPhPf PcPiPjPZ PkPjPiPfPk PlG8G7Pl PlPePa PmPnA2 PoPp2KPqPrBsPo 2JPsPp PtPm PuPvPwPxPyAM PzP-P_Q0Q1Q2Q3Q4 Q5Q6Q7Q0 Q8Q978 C2QA9F 9GC2 QBMc DzQCQDQEQF QGQHQI QJQK QLQM QNQO QPQQQRQGQSQTQNQUQVQWQXQY JCQZQaQbEm QcQdEn QeQ6 QfQgQhQi6i0B QjQkQl QmQnQoQl QpQqIk QrQs 7qQtQuMfQvQw QxQy9_ QzQ-Q_ R0R1R2 R3R4R5R6R7R8R9RA RBRC RDRERFRGRHRIRJ RKRL RMRNRORPRQRRRSRTRURVRWRXRY RZQx KdRaRb RcRdR2 KcRe7p R8RfRgRhRiRjRkRl RmRnRo RpRq RrRs RtRuRvRg RwRoRxRyRzR-Rt R_RwS0RlS1RqS2S3S4S5RV S6S7R7 R6S8S9SASBSCRsSDRQ R5SESFSGSHSB SIRu 0IQ_ R4SJSKSLSM SN8U D_SO SOSN SPA1 4I2lA0 SQSRSSSTSQ 58Az Ax2n1y 2yCiCf1r NdSU H8SVGm MG1k SU1m SWSXSYSZSaSbScSdSeSfSgShSiSW ScSjSkSlSZ SmSe ShSnSoSkSa SpSd SWSqSrSsSl SqSnStSf SuSvSw SoSsSX K28H SxSyK6 K7SzS- SxS-S_T0Sx K5T1 T2K4 T3T1T2T4T3 BcAlAA 4GD-3PAH 0Y2Q5k4G An4H A9AoAn 3B4B5i5VBUBc 3aT50hDr5eDw 3dDuT6 8V8I AB2-Ba3C2cT7Ib2h112VT80J 0uA9 T9LB 223U 3M3S7FLW60 TATB7KCbCP8Y200T6N5LTC3iKl LB7G 5TT9 3kTDTE3M 0W3O TFKxTGTHTITJGCTKTLTMKgTN GAFR TOTPTQTRTO TS3gHBTT3hTU1UTS D303 3JTVCl2z1T3L6LTW3eSw1i 5J3N 6PTX3O 3VTY TZ6P5JTa 7MTbTcTd 1u3t TeTf7M TgTh Ti4sGETh3u1v3n4lTj3G 6K3rTkTl1tTm3l 1xTnToTp6K Tq7e K1TrTs6fTtTuTvTwAL 4TJfTxJd Ty7g Tz7d 8i8C9A7j 6WT- TxT_ 94U0U1Tt U2U3U4U5U6U7 U8U5 U9U6 UAU77o UBU4 UCUDNN UE7h UF7i 8i8_ 9TEO4V UGUHPnPmUG JeT_4X 8zC38Q 8SDy 0S5v UIUJIyQp JhJ7J0 IwUKQq J6JpIu TdLUTA ULUM UNUMUOUP 8f8y 1e9wUQ 3JCwCaCoURChCg1W1sGo B8HA9v9xH19b 9jUS9b GoGvA_ 9mPMUTUUUVPGUWUXUYUZUa UbUc UdUeUfUgUhUiUjUkUlUmUnUoUpUqQg 7RUrUs 6oUtUuUd7TUvUwUx UyUzU-U_ V0Qf AIV1 OTCHV2MvNDV3MwQw V4V5 RXV4 V5V2 RYV6V7V8V9VAVB 6r7u VCVDVEVFVGVHVIVJVKVLUT VAVMVN VMVO VPV8 VNVQVRRW VSVTVUVVVWRA 3lVX4k3EFF2N 3DVYVZVa2g Vb6a VcBh Vd1D IWVbVdVcVeIW 0iF7443HHjVfVgQPVhViUQSpGaSm9k AdVj VkVl VmVn VoVp Vq14 VrVs VtVuVoVvVw VtVrVnVx AnA0 6pVy KiF-VzGB6BUPUN334t5NV-2NV_W0W1W2W3W4W5W64m2CW7LvW8W9WAWBBiIEILWCWD5w4PWEM4L_WFWG06 70WHWIWJWKWLWM WNIz WOWPWQWRWSI_ WNWTWUWOQEWVWW WXWYWZ8p 6qWaWbWcUcWdWeWfWg6y 6zWhWiWjWk WlWmWn WoWpWqWrWlWsWtWD WkWo QlQh VlWuWvWwWxWyTA QMQKWzLRLTWx BwF_ 8rW- W-W_8q X0X1W- X2X3X4X5X1X6WZ X7X2X88u X9XAXBXCXDX7 TNXEXFXGX9 XHXIWW JnXJ XKJ- J-XL XMXNXKXLXOXPXJXQXM XQXR XOJn XS4SXN JgXHJmXTXUXVXWXXXYXZXa07XbXcXdXeWtXfXgXhXiXj4nXkXlXmXnXoXpXqXrV_ XsXWXtXu JnXIJoQFJ3WQXvWNXw XxXSXRXuXyXzXx B3Gk XjW7 X-X_Y0 Jz0E JvXs JxEi EiJy 0EJt XsJw RCRZ Y1RZ QsRB QsRc KeY2 Y3Ke XwY4 APKY Y5KZ KWY6AP KZY7 Y8Xw IcY97c YAYBXt YCYDYB 6qWX X-8uXGKi YEYFKn YGYH66YIYJGDYEYG YKYLYMYJ YNYKYOYPKzYN PqBv YIYO YPYQTFBv Km9MYH T6YCYAXz 06YRT6 UIY8 Q4UI Y7Q4 Y5Y7 KYYSY5 Y4KW Y8Y4 RKYTY1 RJRK R3RJ RMR3 9_RM Y1Qx R2Y3 QrRc QzYUQr 7tQz Y27t Y3Y2 TY220V K9BA YVYWUa YVUZ UaYXYYYZYaYb UXYcYd UYYd YeYf7x 6r85YgYf 7x7u 4uYh 5MYi YeYV YdYe 05BqYjYkWy YlYk YmTBYn CQCcYnYoYlYpYj Yq3jYr TNYs18PhKqYtYuYvYwTCYr5K6O0U21CQ THKyYQ"};
+</script>
+<script>
+/* Ruta de revisión a pie. Necesita calles.js (calles de OpenStreetMap).
+ * Todo se calcula en el dispositivo: no se envía la posición de ningún hidrante a nadie. */
+window.RutaPie = (() => {
+  'use strict';
+  const ABC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+  const VAL = {}; for (let i = 0; i < 64; i++) VAL[ABC[i]] = i;
+  const dos = (s, i) => VAL[s[i]] * 64 + VAL[s[i + 1]];
+  const LEJOS = 250;        // metros: más lejos que esto de cualquier calle, se mide en línea recta
+  const RODEO = 1.3;        // la línea recta se queda corta: se aumenta un 30 %
+  let red = null;
+
+  /** Convierte calles.js en una red de puntos y tramos, y se queda con la parte conectada más grande. */
+  function cargarRed(C) {
+    const n = C.nodos.length / 4, lat = new Float64Array(n), lng = new Float64Array(n);
+    for (let i = 0; i < n; i++) { lat[i] = C.origen[0] + dos(C.nodos, i * 4) / 1e5; lng[i] = C.origen[1] + dos(C.nodos, i * 4 + 2) / 1e5; }
+    const kx = 111320 * Math.cos(C.origen[0] * Math.PI / 180), ky = 111100;
+    const X = lng.map((v) => (v - C.origen[1]) * kx), Y = lat.map((v) => (v - C.origen[0]) * ky);
+    const ady = Array.from({ length: n }, () => []); let tramos = [];
+    C.vias.split(' ').forEach((v) => {
+      for (let i = 0; i + 4 <= v.length; i += 2) {
+        const a = dos(v, i), b = dos(v, i + 2), d = Math.hypot(X[a] - X[b], Y[a] - Y[b]);
+        if (a === b) continue;
+        ady[a].push([b, d]); ady[b].push([a, d]); tramos.push([a, b, d]);
+      }
+    });
+    const grupo = new Int32Array(n).fill(-1); let mejor = -1, tam = 0;
+    for (let s = 0, g = 0; s < n; s++) {
+      if (grupo[s] >= 0) continue;
+      const pila = [s]; grupo[s] = g; let c = 0;
+      while (pila.length) { const u = pila.pop(); c++; ady[u].forEach(([w]) => { if (grupo[w] < 0) { grupo[w] = g; pila.push(w); } }); }
+      if (c > tam) { tam = c; mejor = g; }
+      g++;
+    }
+    tramos = tramos.filter((t) => grupo[t[0]] === mejor);
+    return { n, X, Y, lat, lng, ady, tramos, plano: (p) => [(p.lng - C.origen[1]) * kx, (p.lat - C.origen[0]) * ky], geo: (x, y) => [C.origen[0] + y / ky, C.origen[1] + x / kx], usados: tam };
+  }
+
+  /** Punto de la calle más cercano a un hidrante. */
+  function enganchar(R, p) {
+    const [x, y] = R.plano(p); let m = null;
+    for (const [a, b, d] of R.tramos) {
+      const dx = R.X[b] - R.X[a], dy = R.Y[b] - R.Y[a];
+      const t = Math.max(0, Math.min(1, ((x - R.X[a]) * dx + (y - R.Y[a]) * dy) / (d * d || 1)));
+      const px = R.X[a] + t * dx, py = R.Y[a] + t * dy, e = Math.hypot(x - px, y - py);
+      if (!m || e < m.e) m = { a, b, da: t * d, db: (1 - t) * d, e, px, py };
+    }
+    return m && m.e <= LEJOS ? m : null;
+  }
+
+  /** Dijkstra desde un punto de la calle: distancia y camino a todos los nodos. */
+  function desde(R, s) {
+    const D = new Float64Array(R.n).fill(Infinity), P = new Int32Array(R.n).fill(-1);
+    const hk = [], hv = [];
+    const mete = (k, v) => { let i = hk.length; hk.push(k); hv.push(v); while (i) { const q = (i - 1) >> 1; if (hk[q] <= hk[i]) break; const a = hk[q], b = hv[q]; hk[q] = hk[i]; hv[q] = hv[i]; hk[i] = a; hv[i] = b; i = q; } };
+    const saca = () => {
+      const k = hk[0], v = hv[0], lk = hk.pop(), lv = hv.pop();
+      if (hk.length) { hk[0] = lk; hv[0] = lv; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hk.length) break; if (c + 1 < hk.length && hk[c + 1] < hk[c]) c++; if (hk[i] <= hk[c]) break; const a = hk[i], b = hv[i]; hk[i] = hk[c]; hv[i] = hv[c]; hk[c] = a; hv[c] = b; i = c; } }
+      return [k, v];
+    };
+    D[s.a] = s.da; mete(s.da, s.a);
+    if (s.db < D[s.b]) { D[s.b] = s.db; mete(s.db, s.b); }
+    while (hk.length) {
+      const [k, u] = saca(); if (k > D[u]) continue;
+      for (const [w, d] of R.ady[u]) { const nd = k + d; if (nd < D[w]) { D[w] = nd; P[w] = u; mete(nd, w); } }
+    }
+    return { D, P };
+  }
+  const recta = (R, p, q) => { const a = R.plano(p), b = R.plano(q); return Math.hypot(a[0] - b[0], a[1] - b[1]) * RODEO; };
+
+  /** Distancias a pie entre todos los puntos. */
+  function matriz(pts) {
+    const R = red, n = pts.length, g = pts.map((p) => enganchar(R, p)), M = Array.from({ length: n }, () => new Float64Array(n));
+    for (let i = 0; i < n; i++) {
+      const r = g[i] && desde(R, g[i]);
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        let d = Infinity;
+        if (g[i] && g[j]) {
+          d = Math.min(r.D[g[j].a] + g[j].da, r.D[g[j].b] + g[j].db);
+          if (g[i].a === g[j].a && g[i].b === g[j].b) d = Math.min(d, Math.abs(g[i].da - g[j].da));
+          d += g[i].e + g[j].e;
+        }
+        M[i][j] = isFinite(d) ? d : recta(R, pts[i], pts[j]);
+      }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) M[i][j] = M[j][i] = Math.min(M[i][j], M[j][i]);
+    return M;
+  }
+
+  /** Orden más corto que pasa una vez por cada punto, sin volver al inicio. «ini» fija el primero (−1: libre).
+   *  Se añade un punto ficticio a distancia 0 para cerrar el circuito, y se mejora con 2-opt, Or-opt y sacudidas.
+   *  El azar lleva semilla fija: con los mismos hidrantes sale siempre la misma ruta en todos los dispositivos. */
+  function ordenar(M, ini, vueltas) {
+    const n = M.length; if (n < 2) return M.map((_, i) => i);
+    const N = n + 1, F = n, D = new Float64Array(N * N), FIJO = 1e6;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) D[i * N + j] = M[i][j];
+    if (ini >= 0) D[ini * N + F] = D[F * N + ini] = -FIJO;
+    const K = Math.min(12, N - 1);
+    const vec = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => j).filter((j) => j !== i).sort((a, b) => D[i * N + a] - D[i * N + b] || a - b).slice(0, i === F ? N - 1 : K).concat(i === F ? [] : [F]));
+    let sem = 20261219; const azar = (k) => { sem = (sem * 1103515245 + 12345) & 0x7fffffff; return (sem >> 8) % k; };
+    const largo = (T) => { let s = 0; for (let i = 0; i < N; i++) s += D[T[i] * N + T[(i + 1) % N]]; return s; };
+    const pos = new Int32Array(N);
+    const vuelve = (T, i, j) => {                                  // invierte el tramo i..j (circular), el lado corto
+      let l = ((j - i + N) % N) + 1; if (l * 2 > N) { const a = i; i = (j + 1) % N; j = (a - 1 + N) % N; l = N - l; }
+      for (let k = l >> 1; k > 0; k--) { const a = T[i], b = T[j]; T[i] = b; pos[b] = i; T[j] = a; pos[a] = j; i = (i + 1) % N; j = (j - 1 + N) % N; }
+    };
+    const mejorar = (T, cola) => {
+      for (let i = 0; i < N; i++) pos[T[i]] = i;
+      const enCola = new Uint8Array(N); cola.forEach((c) => { enCola[c] = 1; });
+      const otra = (...L) => L.forEach((c) => { if (!enCola[c]) { enCola[c] = 1; cola.push(c); } });
+      while (cola.length) {
+        const a = cola.pop(); enCola[a] = 0; let hecho = false;
+        for (const dir of [1, -1]) {                               // 2-opt con listas de vecinos
+          const sa = T[(pos[a] + dir + N) % N], da = D[a * N + sa];
+          for (const c of vec[a]) {
+            const g = da - D[a * N + c]; if (g <= 1e-7 && c !== F) break;
+            const sc = T[(pos[c] + dir + N) % N]; if (c === sa || sc === a) continue;
+            if (g + D[c * N + sc] - D[sa * N + sc] > 1e-7) {
+              if (dir === 1) vuelve(T, pos[sa], pos[c]); else vuelve(T, pos[c], pos[sa]);
+              otra(a, sa, c, sc); hecho = true; break;
+            }
+          }
+          if (hecho) break;
+        }
+        if (hecho) continue;
+        for (let l = 1; l <= 3 && !hecho; l++) for (const dir of [1, -1]) {   // Or-opt: mueve 1-3 seguidos a otro sitio
+          if (N < l + 3) break;
+          const i = pos[a], fin = T[(i + dir * (l - 1) + N * 4) % N], ant = T[(i - dir + N) % N], sig = T[(i + dir * l + N * 4) % N];
+          const seg = []; for (let k = 0; k < l; k++) seg.push(T[(i + dir * k + N * 4) % N]);
+          const quita = D[ant * N + a] + D[fin * N + sig] - D[ant * N + sig];
+          for (const c of vec[a]) {
+            if (seg.indexOf(c) >= 0) continue;
+            if (quita - D[a * N + c] <= 1e-7 && c !== F) break;
+            for (const lado of [1, -1]) {
+              const d = T[(pos[c] + lado + N) % N]; if (seg.indexOf(d) >= 0) continue;
+              if (quita - D[c * N + a] - D[fin * N + d] + D[c * N + d] > 1e-7) {
+                const L = T.filter((x) => seg.indexOf(x) < 0), q = L.indexOf(c);
+                if (lado === 1) L.splice(q + 1, 0, ...seg); else L.splice(q, 0, ...seg.slice().reverse());
+                for (let k = 0; k < N; k++) { T[k] = L[k]; pos[L[k]] = k; }
+                otra(a, fin, ant, sig, c, d); hecho = true; break;
+              }
+            }
+            if (hecho) break;
+          }
+          if (hecho) break;
+        }
+      }
+      return largo(T);
+    };
+    // Punto de partida: ir siempre al más cercano
+    const libres = new Set(Array.from({ length: n }, (_, i) => i)); let T = [F], u = F;
+    while (libres.size) { let b = -1; libres.forEach((j) => { if (b < 0 || D[u * N + j] < D[u * N + b]) b = j; }); T.push(b); libres.delete(b); u = b; }
+    let L = mejorar(T, T.slice());
+    if (N >= 8) for (let v = 0; v < vueltas; v++) {                 // sacudida: corta en tres puntos próximos y recoloca
+      const w = Math.min(N - 1, 30), o = azar(N), c = [1 + azar(w - 1), 1 + azar(w - 1), 1 + azar(w - 1)].sort((x, y) => x - y);
+      if (c[0] === c[1] || c[1] === c[2]) continue;
+      const G = T.slice(o).concat(T.slice(0, o)), T2 = G.slice(0, c[0]).concat(G.slice(c[1], c[2]), G.slice(c[0], c[1]), G.slice(c[2]));
+      const L2 = mejorar(T2, [G[c[0] - 1], G[c[0]], G[c[1] - 1], G[c[1]], G[c[2] - 1], G[c[2] % N]]);
+      if (L2 < L - 1e-7 || (L2 <= L + 1e-7)) { T = T2; L = L2; }
+    }
+    const k = T.indexOf(F); let O = T.slice(k + 1).concat(T.slice(0, k));
+    if (ini >= 0) { if (O[0] !== ini) O.reverse(); } else if (O[0] > O[O.length - 1]) O.reverse();
+    return O;
+  }
+
+  /** Dibujo por las calles entre dos puntos seguidos. */
+  function trazado(p, q) {
+    const R = red, a = enganchar(R, p), b = enganchar(R, q), P0 = [p.lat, p.lng], Q0 = [q.lat, q.lng];
+    if (!a || !b) return [P0, Q0];
+    if (a.a === b.a && a.b === b.b) return [P0, R.geo(a.px, a.py), R.geo(b.px, b.py), Q0];
+    const r = desde(R, a); let u = r.D[b.a] + b.da <= r.D[b.b] + b.db ? b.a : b.b;
+    if (!isFinite(r.D[u])) return [P0, Q0];
+    const c = []; while (u >= 0) { c.push([R.lat[u], R.lng[u]]); u = r.P[u]; }
+    return [P0, R.geo(a.px, a.py)].concat(c.reverse(), [R.geo(b.px, b.py), Q0]);
+  }
+
+  return {
+    lista() { if (!red && window.CALLES) { try { red = cargarRed(window.CALLES); } catch (e) { red = null; } } return !!red; },
+    /** pts: [{lat,lng}]. ini: índice del primero o −1. Devuelve { orden, tramos (m hasta cada uno desde el anterior), total } */
+    calcular(pts, ini, vueltas) {
+      const M = matriz(pts), orden = ordenar(M, ini == null ? -1 : ini, vueltas == null ? 4000 : vueltas);
+      const tramos = orden.map((x, i) => i ? M[orden[i - 1]][x] : 0);
+      return { orden, tramos, total: tramos.reduce((a, b) => a + b, 0) };
+    },
+    trazado, matriz, _red: () => red, _enganchar: (p) => enganchar(red, p)
+  };
+})();
+</script>
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '20261219';
+  const APP_VERSION = '20261219-2';
   const ZONA = 'Europe/Madrid';
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -906,13 +1129,14 @@
   let visibles = new Set(store.get('visibles', ORDEN_EST));
 
   const IGN = (serv, layer) => `https://www.ign.es/wmts/${serv}?layer=${layer}&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}`;
-  function crearMapa() {
-    if (mapa || !window.L) return;
-    const bases = {
+  const capasBase = () => ({
       'Callejero': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { referrerPolicy: 'strict-origin-when-cross-origin', maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }),
       'Mapa oficial (IGN)': L.tileLayer(IGN('ign-base', 'IGNBaseTodo'), { maxZoom: 20, maxNativeZoom: 18, attribution: 'CC-BY 4.0 <a href="https://www.scne.es" target="_blank" rel="noopener">scne.es</a>' }),
       'Foto aérea (PNOA)': L.tileLayer(IGN('pnoa-ma', 'OI.OrthoimageCoverage'), { maxZoom: 20, maxNativeZoom: 19, attribution: 'PNOA CC-BY 4.0 <a href="https://www.scne.es" target="_blank" rel="noopener">scne.es</a>' })
-    };
+  });
+  function crearMapa() {
+    if (mapa || !window.L) return;
+    const bases = capasBase();
     const elegida = bases[store.get('base', 'Callejero')] || bases.Callejero;
     mapa = L.map('mapa', { maxZoom: 20, layers: [elegida], zoomControl: false });
     L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
@@ -1107,25 +1331,145 @@
     $('revFiltros').innerHTML = claves.map((k) => `<button class="chip f" data-rf="${k}" aria-pressed="${k === revFiltro}">${FILTROS[k][0]} ${H.filter((h) => FILTROS[k][1](h, camp)).length}</button>`).join('');
     const q = norm($('revBuscar').value);
     const orden = $('revOrden').value;
+    $('revRuta').hidden = orden !== 'ruta' || !H.length;
+    if (orden === 'ruta' && H.length) { calcularRuta(camp); pintarRuta(camp); }
+    const num = (h) => ruta && ruta.pos.has(h.id) ? ruta.pos.get(h.id) : 1e6;
     const L2 = H.filter((h) => FILTROS[revFiltro][1](h, camp) && (!q || norm(h.id + ' ' + h.ubicacion).includes(q)));
     const calle = (h) => h.ubicacion.replace(/^(calle|avenida|plaza|camino|travesía|barriada|carretera)\s+(de la |del |de las |de los |de |la |las |los |el )?/i, '');
     const cmp = { calle: (a, b) => calle(a).localeCompare(calle(b), 'es', { numeric: true }) || a.id.localeCompare(b.id), id: (a, b) => a.id.localeCompare(b.id),
-      antigua: (a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id), cerca: (a, b) => yo ? (a.lat == null ? 9e9 : distancia(yo, a)) - (b.lat == null ? 9e9 : distancia(yo, b)) : 0 }[orden];
+      antigua: (a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id), cerca: (a, b) => yo ? (a.lat == null ? 9e9 : distancia(yo, a)) - (b.lat == null ? 9e9 : distancia(yo, b)) : 0,
+      ruta: (a, b) => num(a) - num(b) || a.id.localeCompare(b.id) }[orden];
     L2.sort(cmp);
     $('revCuenta').textContent = L2.length ? plural(L2.length, 'hidrante', 'hidrantes') : '';
     $('revItems').innerHTML = L2.map((h) => {
       const hecho = revisadoEn(h, camp);
-      const dch = orden === 'cerca' && yo && h.lat != null ? `<b>${metros(distancia(yo, h))}</b>` : hecho ? `<span class="hecho">✓ ${esc(h.fecha.slice(0, 5))}</span>${h.pendiente ? '<br>sin enviar' : ''}` : esc(h.fecha || 'sin fecha');
-      return `<li id="li-${esc(h.id)}"><button class="fila-h" data-revisar="${esc(h.id)}">${pin(h.c)}<span class="tx"><b>${esc(h.ubicacion)}</b><small>${esc(h.id)}${h.c !== 'ok' ? ` · <span class="t-${h.c}">${esc(h.c === 'sd' ? 'Sin datos' : problema(h))}</span>` : ''}</small></span><span class="dch">${dch}</span></button></li>`;
+      const i = orden === 'ruta' ? num(h) : -1, enRuta = i >= 0 && i < 1e6;
+      const paso = enRuta && !hecho ? (i || ruta.yo ? `<b>${i ? '+' : ''}${metros(ruta.tramos[i])}</b>` : '<b>Inicio</b>') + (i === ruta.ids.length - 1 ? '<br>Final' : '') : '';
+      const dch = paso ? paso : orden === 'cerca' && yo && h.lat != null ? `<b>${metros(distancia(yo, h))}</b>` : hecho ? `<span class="hecho">✓ ${esc(h.fecha.slice(0, 5))}</span>${h.pendiente ? '<br>sin enviar' : ''}` : esc(h.fecha || 'sin fecha');
+      return `<li id="li-${esc(h.id)}"><button class="fila-h" data-revisar="${esc(h.id)}">${orden === 'ruta' ? `<span class="nr${hecho ? ' hecho' : ''}">${enRuta ? i + 1 : '–'}</span>` : ''}${pin(h.c)}<span class="tx"><b>${esc(h.ubicacion)}</b><small>${esc(h.id)}${h.c !== 'ok' ? ` · <span class="t-${h.c}">${esc(h.c === 'sd' ? 'Sin datos' : problema(h))}</span>` : ''}</small></span><span class="dch">${dch}</span></button></li>`;
     }).join('') || `<li class="vacia">${revFiltro === 'pend' && !q ? 'No queda ningún hidrante por revisar en esta campaña ✓' : 'Ningún hidrante coincide.'}</li>`;
   }
   async function cambiarOrden() {
     store.set('orden', $('revOrden').value);
+    if ($('revOrden').value === 'ruta') { $('revCuenta').textContent = 'Calculando la ruta…'; await new Promise((ok) => setTimeout(ok, 30)); }
     if ($('revOrden').value === 'cerca' && !yo) {
       try { $('revCuenta').textContent = 'Buscando tu posición…'; await ubicarme(); }
       catch (e) { toast(e.message); $('revOrden').value = 'calle'; store.set('orden', 'calle'); }
     }
     pintarListaRev();
+  }
+
+  /* ---- Ruta de revisión a pie ---- */
+  let ruta = null;                                  // { clave, ids, tramos, total, pos, yo }
+  let rutaCfg = Object.assign({ ini: 'corto', yo: null, solo: null, camp: '' }, store.get('rutaCfg', {}));
+  let mapaRuta = null, capaRuta = null, rutaPintada = '', trazos = null;
+  const guardarRutaCfg = () => store.set('rutaCfg', rutaCfg);
+  const huella = (s) => { let a = 5381; for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; return a.toString(36) + s.length; };
+  /** Hidrantes de la ruta: todos, o solo los que quedaban pendientes cuando se pulsó «Recalcular». */
+  function puntosRuta(camp) {
+    if (rutaCfg.solo && rutaCfg.camp !== camp) { rutaCfg.solo = null; guardarRutaCfg(); }
+    const solo = rutaCfg.solo && new Set(rutaCfg.solo);
+    return H.filter((h) => h.lat != null && (!solo || solo.has(h.id))).sort((a, b) => a.id.localeCompare(b.id));
+  }
+  function calcularRuta(camp) {
+    const P = puntosRuta(camp);
+    if (rutaCfg.ini === 'yo' && !rutaCfg.yo) rutaCfg.ini = 'corto';
+    if (rutaCfg.ini !== 'corto' && rutaCfg.ini !== 'yo' && !P.some((h) => h.id === rutaCfg.ini)) rutaCfg.ini = 'corto';
+    const desdeMi = rutaCfg.ini === 'yo';
+    const clave = huella([rutaCfg.ini, desdeMi ? rutaCfg.yo.lat.toFixed(5) + ',' + rutaCfg.yo.lng.toFixed(5) : '', RutaPie.lista() ? 'calles' : 'recta'].concat(P.map((h) => h.id + h.lat.toFixed(5) + h.lng.toFixed(5))).join('|'));
+    if (ruta && ruta.clave === clave) return ruta;
+    let r = store.get('ruta', null);
+    if (!r || r.clave !== clave) {
+      const pts = P.map((h) => ({ lat: h.lat, lng: h.lng }));
+      const c = desdeMi ? RutaPie.calcular([rutaCfg.yo].concat(pts), 0) : RutaPie.calcular(pts, P.findIndex((h) => h.id === rutaCfg.ini));
+      const quita = desdeMi ? 1 : 0;
+      r = { clave, ids: c.orden.slice(quita).map((i) => P[i - quita].id), tramos: c.tramos.slice(quita).map(Math.round), total: Math.round(c.total), yo: desdeMi ? rutaCfg.yo : null };
+      store.set('ruta', r);
+    }
+    r.pos = new Map(r.ids.map((id, i) => [id, i]));
+    ruta = r; trazos = null;
+    return r;
+  }
+  const tiempoPie = (m) => { const t = Math.max(1, Math.round(m / 75)); if (t < 60) return `${t} min`; const q = Math.round(t / 5) * 5; return `${Math.floor(q / 60)} h${q % 60 ? ` ${q % 60} min` : ''}`; };   // 4,5 km/h
+  const urlAndando = (h) => urlLlegar(h) + '&travelmode=walking';
+  const sigRuta = (camp) => camp && ruta ? hid(ruta.ids.find((id) => { const h = hid(id); return h && !revisadoEn(h, camp); })) : null;
+  function pintarRuta(camp) {
+    const n = ruta.ids.length;
+    if (!n) { $('rutaDatos').innerHTML = '<p class="ayuda">Ningún hidrante tiene coordenadas.</p>'; $('mapaRuta').hidden = true; $('rutaPie').innerHTML = ''; return; }
+    const hechos = ruta.ids.filter((id) => revisadoEn(hid(id), camp)).length;
+    const pendH = H.filter((h) => h.lat != null && !revisadoEn(h, camp)).length;
+    const s = sigRuta(camp), ns = s ? ruta.pos.get(s.id) : -1;
+    const falta = s ? ruta.tramos.reduce((a, d, i) => a + (i > ns ? d : 0), 0) : 0;
+    const calles = RutaPie.lista();
+    const ops = H.filter((h) => ruta.pos.has(h.id)).sort((a, b) => a.ubicacion.localeCompare(b.ubicacion, 'es', { numeric: true }) || a.id.localeCompare(b.id));
+    $('rutaDatos').innerHTML = `<p class="info" style="margin:8px 0 10px"><b>${metros(ruta.total)} a pie</b> para ${plural(n, 'hidrante', 'hidrantes')}: ${tiempoPie(ruta.total)} andando, sin contar cada revisión.${hechos && ns > 0 ? ` Quedan ${n - hechos} y ${metros(falta)}.` : ''}</p>
+      <div class="ruta-ini"><label for="rutaInicio">Empezar en</label><select id="rutaInicio"><option value="corto">Donde salga más corta</option><option value="yo">Donde estoy ahora</option>${ops.map((h) => `<option value="${esc(h.id)}">${esc(h.ubicacion)} (${esc(h.id)})</option>`).join('')}</select></div>
+      ${s && (hechos || ruta.yo) ? `<div class="ruta-sig"><span class="nr sig">${ns + 1}</span><span class="tx"><small>${hechos ? 'Siguiente' : 'Primero'}</small><b>${esc(s.ubicacion)}</b></span><span class="acciones"><a class="btn peq" href="${esc(urlAndando(s))}" target="_blank" rel="noopener">Cómo llegar</a><button class="btn peq primary" data-revisar="${esc(s.id)}">Revisar</button></span></div>` : ''}`;
+    $('rutaInicio').value = rutaCfg.ini;
+    $('rutaPie').innerHTML = `<div class="acciones" style="margin:10px 0 4px"><button class="btn peq" data-ruta="toda">Ver toda la ruta</button>${s ? '<button class="btn peq" data-ruta="tramo">Ver los siguientes</button>' : ''}
+        ${hechos && pendH ? '<button class="btn peq" data-ruta="pend">Recalcular con los pendientes</button>' : ''}${rutaCfg.solo ? '<button class="btn peq" data-ruta="completa">Volver a la ruta completa</button>' : ''}</div>
+      <p class="ayuda" style="margin:0 0 4px">${calles ? 'Distancias por las calles de © OpenStreetMap. Puede faltar algún paso o haber alguno cortado.' : 'Distancias aproximadas: faltan las calles.'}</p>`;
+    $('mapaRuta').hidden = false;
+    pintarMapaRuta(camp, s);
+  }
+  function encuadrarRuta(tramo) {
+    if (!mapaRuta || !ruta || !ruta.ids.length) return;
+    const s = sigRuta(campanaDe(revFecha)), i = s ? ruta.pos.get(s.id) : 0;
+    const ids = tramo ? ruta.ids.slice(i, i + 4) : ruta.ids;
+    const pts = ids.map(hid).map((h) => [h.lat, h.lng]); if (!tramo && ruta.yo) pts.push([ruta.yo.lat, ruta.yo.lng]);
+    mapaRuta.fitBounds(L.latLngBounds(pts), { padding: [26, 26], maxZoom: 18 });
+  }
+  function pintarMapaRuta(camp, s) {
+    if (!window.L) { $('mapaRuta').hidden = true; return; }
+    if (!mapaRuta) {
+      const bases = capasBase();
+      mapaRuta = L.map('mapaRuta', { maxZoom: 20, zoomSnap: .5, scrollWheelZoom: false, zoomControl: false, layers: [bases[store.get('base', 'Callejero')] || bases.Callejero] });
+      L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapaRuta);
+      mapaRuta.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+      L.control.layers(bases, null, { position: 'topright' }).addTo(mapaRuta);
+      capaRuta = L.layerGroup().addTo(mapaRuta);
+      mapaRuta.setView([40, -4], 6);
+      mapaRuta.on('zoomend', () => $('mapaRuta').classList.toggle('lejos', mapaRuta.getZoom() < 16));
+    }
+    mapaRuta.invalidateSize();
+    const P = ruta.ids.map(hid);
+    if (!trazos) {
+      const pts = (ruta.yo ? [ruta.yo] : []).concat(P);
+      trazos = pts.slice(1).map((q, i) => RutaPie.lista() ? RutaPie.trazado(pts[i], q) : [[pts[i].lat, pts[i].lng], [q.lat, q.lng]]);
+    }
+    const hecho = (h) => revisadoEn(h, camp), ns = s ? ruta.pos.get(s.id) : -1;
+    capaRuta.clearLayers();
+    const desde = ruta.yo ? 0 : 1;                  // trazos[k] llega al hidrante k + desde
+    const linea = (L2, o) => L2.length && L.polyline(L2, Object.assign({ interactive: false, lineJoin: 'round' }, o)).addTo(capaRuta);
+    const andado = trazos.filter((_, k) => hecho(P[k + desde])), resto = trazos.filter((_, k) => !hecho(P[k + desde]));
+    linea(andado, { color: '#5f6b63', weight: 3, opacity: .55, dashArray: '2 7' });
+    linea(resto, { color: '#fff', weight: 8, opacity: .85 }); linea(resto, { color: '#1e5fd0', weight: 4 });
+    P.forEach((h, i) => {
+      const cl = h === s ? 'sig' : hecho(h) ? 'hecho' : '', prox = ns > 0 && i > ns && i <= ns + 3, fijo = h === s || prox || i === 0 || i === P.length - 1 || (i + 1) % 10 === 0;
+      L.marker([h.lat, h.lng], {
+        icon: L.divIcon({ className: '', html: `<span class="nr ${cl}${fijo ? '' : ' menor'}">${i + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] }),
+        title: `${i + 1}. ${h.ubicacion}`, alt: `Número ${i + 1} de la ruta: ${h.ubicacion}`, zIndexOffset: h === s ? 1500 : prox ? 1400 - (i - ns) * 50 : fijo ? 1000 : hecho(h) ? 0 : 400
+      }).bindPopup(() => popHtml(h), { maxWidth: 280, autoPanPaddingTopLeft: [10, 10], autoPanPaddingBottomRight: [50, 10] }).addTo(capaRuta);
+    });
+    if (ruta.yo) L.marker([ruta.yo.lat, ruta.yo.lng], { icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }), title: 'Salida', zIndexOffset: 900 }).addTo(capaRuta);
+    const vista = ruta.clave + (s ? s.id : '') + camp;
+    if (vista !== rutaPintada) { encuadrarRuta(!!(s && ns > 0)); rutaPintada = vista; }
+    $('mapaRuta').classList.toggle('lejos', mapaRuta.getZoom() < 16);
+  }
+  async function cambiarRuta(que, valor) {
+    const camp = campanaDe(revFecha), antes = Object.assign({}, rutaCfg);
+    if (que === 'inicio') rutaCfg.ini = valor;
+    if (que === 'completa') { rutaCfg.solo = null; rutaCfg.ini = 'corto'; }
+    if (que === 'pend') {
+      rutaCfg.solo = H.filter((h) => h.lat != null && !revisadoEn(h, camp)).map((h) => h.id); rutaCfg.camp = camp;
+      rutaCfg.ini = 'yo';
+    }
+    if (rutaCfg.ini === 'yo' && (que === 'inicio' || que === 'pend')) {
+      $('revCuenta').textContent = 'Buscando tu posición…';
+      try { await ubicarme(); rutaCfg.yo = { lat: yo.lat, lng: yo.lng }; }
+      catch (e) { toast(e.message); if (que === 'pend') rutaCfg.ini = 'corto'; else rutaCfg = antes; }
+    }
+    guardarRutaCfg(); pintarListaRev();
   }
 
   /* ---- Formulario ---- */
@@ -1201,6 +1545,7 @@
     const id = F.id;
     reconstruir();
     cerrarForm(id);
+    if ($('revOrden').value === 'ruta') $('rutaDatos').scrollIntoView({ block: 'center' });   // a la vista, el siguiente
     toast(Object.keys(cambios).length ? `Guardado: ${plural(Object.keys(cambios).length, 'cambio', 'cambios')}` : 'Guardado sin cambios');
     procesarCola();
   }
@@ -1579,6 +1924,11 @@
   $('revFiltros').addEventListener('click', (ev) => { const b = ev.target.closest('[data-rf]'); if (b) { revFiltro = b.dataset.rf; pintarListaRev(); } });
   $('revBuscar').addEventListener('input', pintarListaRev);
   $('revOrden').addEventListener('change', cambiarOrden);
+  $('revRuta').addEventListener('change', (ev) => { if (ev.target.id === 'rutaInicio') cambiarRuta('inicio', ev.target.value); });
+  $('revRuta').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-ruta]'); if (!b) return;
+    if (b.dataset.ruta === 'toda') encuadrarRuta(false); else if (b.dataset.ruta === 'tramo') encuadrarRuta(true); else cambiarRuta(b.dataset.ruta);
+  });
   $('revForm').addEventListener('click', (ev) => {
     const t = ev.target; let b;
     if (t.closest('[data-volver-lista]')) { cerrarForm(F && F.id); return; }
@@ -1677,7 +2027,7 @@
 
   /* ---------------- Arranque ---------------- */
   revFecha = hoyISO();
-  $('revOrden').value = ['calle', 'id', 'antigua'].indexOf(store.get('orden', 'calle')) >= 0 ? store.get('orden', 'calle') : 'calle';
+  $('revOrden').value = ['calle', 'id', 'antigua', 'ruta'].indexOf(store.get('orden', 'calle')) >= 0 ? store.get('orden', 'calle') : 'calle';
   reconstruir(); pintarEstado();
   mostrar('mapa');
   if (cfg.url) cargarInicio(true).then(procesarCola);
