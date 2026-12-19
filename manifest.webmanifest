@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Red de hidrantes",
+  "short_name": "Hidrantes",
+  "description": "Mapa, revisión trimestral e informe de la red de hidrantes · herramienta personal, no oficial",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#00441B",
+  "theme_color": "#00441B",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

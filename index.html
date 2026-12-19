@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hidrantes">
+<meta name="theme-color" content="#00441B">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>Red de hidrantes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2300e5ff'/%3E%3Cstop offset='1' stop-color='%2300e5ff' stop-opacity='0.4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='18' fill='%230a0c10'%3EH%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  /* ===== Temas ===== (data-tema en <html>: noche | claro) */
+  :root {
+    --verde: #215732;      /* Pantone 357 */
+    --naranja: #ED8B00;    /* Pantone 144 */
+    --hdr: #00441B;        /* fondo del logotipo */
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    --m-ok: #2e8b57; --m-ko: #d32f2f; --m-inc: #c77700; --m-nl: #5b6b8c; --m-sd: #7b857f;
+  }
+  :root, :root[data-tema="noche"] {
+    --bg: #0d1611;
+    --panel: #132019;
+    --campo-bg: #0f1a14;
+    --txt: #e5ece7;
+    --muted: #8fa197;
+    --line: #22332a;
+    --campo: #2f4438;
+    --acento: #ED8B00;
+    --btn-bg: #ED8B00; --btn-txt: #1b1100;
+    --ok: #74c493; --warn: #ffae42; --err: #ff8a80;
+    color-scheme: dark;
+  }
+  :root[data-tema="claro"] {
+    --bg: #e8ebe6;
+    --panel: #f5f6f3;
+    --campo-bg: #ffffff;
+    --txt: #1a211c;
+    --muted: #5f6b63;
+    --line: #d6dbd4;
+    --campo: #b9c2bb;
+    --acento: #215732;
+    --btn-bg: #215732; --btn-txt: #ffffff;
+    --ok: #215732; --warn: #a65f00; --err: #b3261e;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--txt); }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; min-height: 100vh;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 calc(var(--sar) + 16px) 0 calc(var(--sal) + 16px); }
+
+  /* ===== Cabecera verde con logotipo ===== */
+  .hdr { background: var(--hdr); color: #fff; padding-top: calc(var(--sat) + 12px); }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 32px; height: 32px; flex: 0 0 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #00e5ff 0%, rgba(0,229,255,.4) 100%);
+    display: grid; place-items: center;
+    font-family: 'Syne', system-ui, sans-serif;
+    font-weight: 800; font-size: 15px; color: #0a0c10;
+    box-shadow: 0 0 24px rgba(0,229,255,.35);
+  }
+  .brand-text {
+    font-family: 'Syne', system-ui, sans-serif;
+    font-size: 16px; font-weight: 700; letter-spacing: 0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .brand-text .sub {
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-size: 9px; color: #5a6478;
+    text-transform: uppercase; letter-spacing: 0.2em;
+    display: block; margin-top: 1px;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .hdr .brand-text .sub { color: rgba(255,255,255,.6); }
+  .menu {
+    grid-area: menu; justify-self: end;
+    display: inline-flex; align-items: center; gap: 9px; color: #fff;
+    border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(255,255,255,.06);
+    padding: 7px 14px; cursor: pointer; font-size: 15px;
+  }
+  .menu .ico { display: grid; gap: 4px; width: 18px; }
+  .menu .ico i { display: block; height: 1.5px; background: currentColor; border-radius: 1px; }
+  .menu[aria-expanded="true"] { background: rgba(255,255,255,.16); }
+  .fila-logo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; }
+  .logo { display: block; height: 58px; width: auto; margin-left: -8px; }
+  .estado { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12.5px; color: rgba(255,255,255,.75); text-align: right; }
+  .estado .dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #74c493; margin-right: 6px; vertical-align: 1px; }
+  .estado .dot.off::before { background: #ff8a80; }
+  .estado .dot.busy::before { background: var(--naranja); }
+  .estado .pend { color: #ffbf5e; font-weight: 600; }
+  .fila-nav {
+    display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "brand tabs menu";
+    align-items: center; gap: 10px 18px; padding: 10px 0 0; border-top: 1px solid rgba(255,255,255,.1);
+  }
+  .fila-nav .brand { grid-area: brand; padding-bottom: 10px; }
+  .tabs { grid-area: tabs; display: flex; gap: 4px; justify-self: center; align-self: end; }
+  .tab {
+    border: 0; background: none; color: rgba(255,255,255,.72); cursor: pointer;
+    font-size: 15px; font-weight: 600; padding: 8px 14px 11px; border-bottom: 3px solid transparent;
+  }
+  .tab:hover { color: #fff; }
+  .tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--naranja); }
+  .fila-nav .menu { margin-bottom: 10px; }
+  @media (max-width: 699px) {
+    .logo { height: 46px; }
+    .fila-nav { grid-template-columns: 1fr auto; grid-template-areas: "brand menu" "tabs tabs"; }
+    .fila-nav .brand { padding-bottom: 0; }
+    .fila-nav .menu { margin-bottom: 0; }
+    .tabs { justify-self: stretch; }
+    .tab { flex: 1; padding-left: 6px; padding-right: 6px; }
+  }
+  .franja { height: 1px; background: rgba(255,255,255,.08); }
+
+  /* ===== Paneles y formularios ===== */
+  main.wrap { padding-top: 18px; padding-bottom: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; margin-bottom: 16px; }
+  h2 { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 28px 0 12px; }
+  .panel > h2:first-child, .panel > .cab-lista:first-child { margin-top: 0; }
+  h3 { font-size: 13px; font-weight: 700; color: var(--muted); margin: 20px 0 8px; }
+  .campo { display: grid; gap: 6px; margin: 0 0 16px; }
+  .campo > label { font-size: 14px; color: var(--muted); font-weight: 600; }
+  @media (min-width: 700px) {
+    .panel { padding: 22px 24px; }
+    .campo { grid-template-columns: 190px 1fr; gap: 16px; align-items: start; }
+    .campo > label { text-align: right; padding-top: 11px; }
+    .campo .full { grid-column: 2; }
+    .acciones.alinear { padding-left: 206px; }
+  }
+  input[type=text], input[type=url], input[type=password], input[type=date], select, textarea {
+    width: 100%; font-size: 17px;
+    padding: 11px 13px; border: 1px solid var(--campo); border-radius: 10px;
+    background: var(--campo-bg); outline: none; -webkit-appearance: none; appearance: none;
+  }
+  input[type=date] { width: auto; min-width: 170px; min-height: 46px; }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23889' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 13px center; padding-right: 36px;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 22%, transparent); }
+  ::placeholder { color: var(--muted); opacity: .8; }
+  textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
+  .ayuda { font-size: 13px; color: var(--muted); }
+  .fila { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn {
+    border: 1px solid var(--campo); background: transparent; border-radius: 10px;
+    padding: 11px 18px; font-size: 15.5px; cursor: pointer; min-height: 46px;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .4; }
+  .btn.primary { background: var(--btn-bg); border-color: var(--btn-bg); color: var(--btn-txt); font-weight: 700; min-width: 170px; }
+  a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
+  a.btn.link { color: var(--acento); }
+  .btn.link { border: 0; padding: 4px 0; min-height: 0; color: var(--acento); font-weight: 600; background: none; }
+  .btn.peq { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+  .btn.peligro { color: var(--err); }
+  @media (max-width: 699px) { .btn.primary.ancho { width: 100%; min-height: 54px; font-size: 18px; } }
+  .aviso { font-size: 14px; margin-top: 10px; }
+  .aviso:empty { display: none; }
+  .aviso.ok { color: var(--ok); } .aviso.warn { color: var(--warn); } .aviso.err { color: var(--err); }
+  .cab-lista { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .cab-lista h2 { margin: 0; }
+  .vacia { padding: 16px 0; color: var(--muted); }
+  .x { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0; }
+  .info { font-size: 15px; margin: 0 0 12px; }
+
+
+  /* ===== Indicadores ===== */
+  .resumen-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .resumen-cab h2 { margin: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: var(--campo-bg); }
+  .kpi b { display: block; font-size: 22px; line-height: 1.1; }
+  .kpi span { font-size: 12px; color: var(--muted); }
+  @media (max-width: 520px) { .kpis { grid-template-columns: repeat(3, 1fr); } .kpi.k-tot { grid-column: span 3; } }
+  /* ===== Personal ===== */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--campo); background: var(--campo-bg); border-radius: 999px; padding: 8px 14px; font-size: 15px; cursor: pointer; font-weight: 600; }
+  .chip[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--btn-txt); }
+
+  /* ===== Barra inferior ===== */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--hdr); color: #fff;
+    padding: 10px calc(var(--sar) + 16px) calc(var(--sab) + 10px) calc(var(--sal) + 16px);
+    box-shadow: 0 -6px 20px rgba(0,0,0,.25);
+  }
+  .barra-in { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  .barra .prog { flex: 1; min-width: 0; font-size: 13.5px; }
+  .barra .prog .l { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .barra .prog b { font-size: 16px; }
+  .barra .bar { height: 6px; background: rgba(255,255,255,.18); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .barra .bar i { display: block; height: 100%; width: 0; background: var(--naranja); border-radius: 3px; transition: width .2s; }
+  .barra .btn.primary { min-width: 0; background: var(--naranja); border-color: var(--naranja); color: #1b1100; }
+  body.con-barra footer { padding-bottom: calc(var(--sab) + 96px); }
+
+  /* ===== Ajustes ===== */
+  .volver { border: 0; background: none; padding: 4px 0 14px; cursor: pointer; font-size: 15.5px; color: var(--acento); font-weight: 600; }
+  .up-item, .q-item { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+  .up-item .t, .q-item .t { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .up-item .d, .q-item .d { display: block; font-size: 12px; color: var(--muted); }
+  .q-item .e { display: block; font-size: 12.5px; color: var(--err); }
+  .interruptor { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+  .interruptor input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--acento); }
+
+  /* ===== Modal y aviso flotante ===== */
+  .modal { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 16px; }
+  .modal-c { background: var(--panel); border: 1px solid var(--campo); border-radius: 14px; padding: 20px 18px; width: min(460px, 100%); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+  .modal-c h3 { margin: 0 0 10px; font-size: 17px; color: var(--txt); }
+  .modal-c .cuerpo { font-size: 15px; white-space: pre-line; }
+  .modal-c .acciones { justify-content: flex-end; margin-top: 18px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 16px calc(var(--sab) + 22px); }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(var(--sab) + 22px); transform: translateX(-50%) translateY(12px);
+    background: var(--hdr); color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    box-shadow: 0 6px 24px rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.2);
+    opacity: 0; pointer-events: none; transition: .2s; z-index: 90; max-width: 90vw; text-align: center;
+  }
+  body.con-barra .toast { bottom: calc(var(--sab) + 92px); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== Propio de Hidrantes ===== */
+  :root { --e-ok: #74c493; --e-ko: #ff8a80; --e-inc: #ffb74d; --e-nl: #a9b8dc; --e-sd: #a9b3ad; }
+  :root[data-tema="claro"] { --e-ok: #2e7d32; --e-ko: #c62828; --e-inc: #a65f00; --e-nl: #44557a; --e-sd: #5f6b63; }
+  @media (max-width: 460px) { .tab { font-size: 14px; padding-left: 3px; padding-right: 3px; } }
+  button { touch-action: manipulation; }
+  input[type=search], input[type=number] {
+    width: 100%; font-size: 17px; padding: 11px 13px; border: 1px solid var(--campo); border-radius: 10px;
+    background: var(--campo-bg); outline: none; -webkit-appearance: none; appearance: none;
+  }
+  .enlace { color: var(--acento); font-weight: 600; }
+  .btn.ancho2 { flex: 1 1 150px; }
+  .vacio-app { text-align: center; padding: 26px 8px; }
+  .vacio-app p { color: var(--muted); margin: 6px 0 16px; }
+
+  /* Distintivo de estado: color + símbolo */
+  .est { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .pin {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 26px; position: relative;
+    color: #fff; font: 800 13px/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45);
+  }
+  .pin.ok { background: var(--m-ok); } .pin.ko { background: var(--m-ko); } .pin.inc { background: var(--m-inc); }
+  .pin.nl { background: var(--m-nl); } .pin.sd { background: var(--m-sd); }
+  .pin.peq { width: 20px; height: 20px; flex-basis: 20px; font-size: 10.5px; border-width: 1.5px; box-shadow: none; }
+  .t-ok { color: var(--e-ok); } .t-ko { color: var(--e-ko); } .t-inc { color: var(--e-inc); } .t-nl { color: var(--e-nl); } .t-sd { color: var(--e-sd); }
+
+  /* ===== Mapa ===== */
+  #mapa { height: max(360px, calc(100vh - 390px)); border-radius: 12px; border: 1px solid var(--line); background: var(--campo-bg); z-index: 1; isolation: isolate; }
+  @media (max-width: 699px) { #mapa { height: max(340px, 58vh); } }
+  .mapa-cab { display: grid; gap: 10px; margin-bottom: 12px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filtro {
+    display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--campo); background: var(--campo-bg); border-radius: 999px;
+    padding: 5px 12px 5px 6px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .filtro b { font-variant-numeric: tabular-nums; }
+  .filtro[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+  .leaflet-container { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--txt); }
+  .leaflet-popup-content { margin: 12px 14px; min-width: 200px; }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+  .pop b.calle { display: block; font-size: 15px; line-height: 1.3; margin: 2px 14px 4px 0; }
+  .pop .cod { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); letter-spacing: .04em; }
+  .pop p { margin: 6px 0 0; font-size: 13.5px; }
+  .pop .acciones { margin-top: 10px; gap: 8px; }
+  .leaflet-container .pop a.btn { color: var(--txt); }
+  .yo { width: 18px; height: 18px; border-radius: 50%; background: #1e6fd9; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(30,111,217,.25); }
+  .leaflet-control-layers { background: var(--panel) !important; color: var(--txt); }
+  .leaflet-control-layers-expanded { padding: 8px 12px; font-size: 14px; }
+  .leaflet-bar a { background: var(--panel); color: var(--txt); border-bottom-color: var(--line); }
+  .leaflet-bar a:hover { background: var(--campo-bg); color: var(--txt); }
+  .leaflet-container .leaflet-control-attribution { background: rgba(255,255,255,.8); color: #333; }
+  .marco { width: 100%; height: 60vh; min-height: 360px; border: 1px solid var(--line); border-radius: 12px; margin-top: 12px; background: #fff; }
+  .pasos { margin: 8px 0 14px; padding-left: 20px; font-size: 14.5px; }
+  .pasos li { margin: 4px 0; }
+  details.plegable > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  details.plegable > summary::-webkit-details-marker { display: none; }
+  details.plegable > summary::after { content: "▾"; margin-left: auto; transition: transform .15s; }
+  details.plegable[open] > summary::after { transform: rotate(180deg); }
+  details.plegable[open] > summary { margin-bottom: 12px; }
+  .globo { background: var(--naranja); color: #1b1100; border-radius: 999px; padding: 0 8px; font-size: 12px; letter-spacing: 0; line-height: 19px; }
+
+  /* ===== Lista de hidrantes ===== */
+  .lista-h { list-style: none; margin: 0; padding: 0; }
+  .lista-h li { border-top: 1px solid var(--line); }
+  .lista-h li:first-child { border-top: 0; }
+  .fila-h { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 2px; border: 0; background: none; text-align: left; cursor: pointer; }
+  .fila-h .tx { flex: 1; min-width: 0; }
+  .fila-h b { display: block; font-size: 15.5px; line-height: 1.3; }
+  .fila-h small { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .fila-h .dch { text-align: right; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .fila-h .dch .hecho { color: var(--ok); font-weight: 700; }
+  .lista-h li.foco { animation: foco 1.8s ease-out; }
+  @keyframes foco { 0% { background: color-mix(in srgb, var(--acento) 35%, transparent); } 100% { background: transparent; } }
+  .barra-lista { display: flex; gap: 10px; align-items: center; margin: 12px 0 4px; flex-wrap: wrap; }
+  .barra-lista select { width: auto; flex: 0 1 auto; font-size: 15px; padding-top: 8px; padding-bottom: 8px; }
+  .barra-lista input { flex: 1 1 180px; font-size: 16px; padding-top: 8px; padding-bottom: 8px; }
+  .chip.f { padding: 6px 12px; font-size: 14px; }
+
+  /* ===== Ficha de revisión ===== */
+  .ficha-cab { display: flex; align-items: center; gap: 12px; }
+  .ficha-cab .tx { flex: 1; min-width: 0; }
+  .ficha-cab b { display: block; font-size: 19px; line-height: 1.25; }
+  .ficha-cab .cod { font: 12.5px ui-monospace, Menlo, monospace; color: var(--muted); letter-spacing: .05em; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg button { min-height: 50px; border: 1px solid var(--campo); border-radius: 10px; background: transparent; font-weight: 700; font-size: 15px; color: var(--muted); cursor: pointer; padding: 6px; line-height: 1.2; }
+  .seg button[aria-pressed="true"] { color: #fff; border-color: transparent; }
+  .seg .s-ok[aria-pressed="true"] { background: var(--m-ok); } .seg .s-ko[aria-pressed="true"] { background: var(--m-ko); } .seg .s-nl[aria-pressed="true"] { background: var(--m-nl); }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (min-width: 700px) { .dos .campo { grid-template-columns: 1fr; gap: 6px; } .dos .campo > label { text-align: left; padding-top: 0; } }
+  .corta { min-height: 78px !important; }
+  .modal-c.grande h3 { margin-top: 22px; }
+  .dos .campo.cambiado > label::after { content: " •"; }
+  .campo.cambiado > label::after { content: " · modificado"; color: var(--warn); font-weight: 700; }
+  .campo.falta textarea { border-color: var(--err); }
+  .datos { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14.5px; margin: 12px 0 0; }
+  .datos dt { color: var(--muted); font-weight: 600; }
+  .datos dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+  .hist { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .hist li { border-top: 1px solid var(--line); padding: 9px 0; white-space: pre-line; overflow-wrap: anywhere; }
+  .hist li:first-child { border-top: 0; }
+  .hist .meta { font-size: 12.5px; color: var(--muted); }
+  .modal-c.grande { width: min(620px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+
+  /* ===== Informe ===== */
+  .kpi span { display: block; line-height: 1.3; margin-top: 3px; }
+  @media (max-width: 520px) { #infCuerpo .kpis { grid-template-columns: 1fr 1fr; } #infCuerpo .kpi.k-tot { grid-column: span 2; } }
+  #infCuerpo h1 { font-size: 17pt; margin: 0 0 6mm; }
+  .kpi.k-ok b { color: var(--e-ok); } .kpi.k-ko b { color: var(--e-ko); } .kpi.k-inc b { color: var(--e-inc); } .kpi.k-nl b { color: var(--e-nl); }
+  .apilada { display: flex; gap: 2px; height: 26px; margin: 14px 0 10px; }
+  .apilada i { display: block; min-width: 5px; position: relative; }
+  .apilada i:first-child { border-radius: 4px 0 0 4px; } .apilada i:last-child { border-radius: 0 4px 4px 0; }
+  .s-bg-ok { background: var(--m-ok); } .s-bg-ko { background: var(--m-ko); } .s-bg-inc { background: var(--m-inc); } .s-bg-nl { background: var(--m-nl); } .s-bg-sd { background: var(--m-sd); }
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; z-index: 20;
+    background: var(--hdr); color: #fff; font: 600 12.5px/1.3 system-ui, sans-serif; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); pointer-events: none;
+  }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+  .leyenda > span { display: inline-flex; align-items: center; gap: 7px; }
+  .hbar { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 74px; gap: 7px 12px; align-items: center; font-size: 14px; }
+  @media (max-width: 699px) { .hbar { grid-template-columns: 132px 1fr 62px; } }
+  .hbar .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .hbar .p { height: 12px; }
+  .hbar .p i { display: block; height: 100%; background: #3f8f5f; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hbar .p i.cero { background: var(--line); }
+  table.inf { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.inf th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--campo); }
+  table.inf td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+  table.inf .fec, table.inf .cod { white-space: nowrap; }
+  table.inf td.num, table.inf th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.inf .cod { font: 12px ui-monospace, Menlo, monospace; white-space: nowrap; }
+  .desliza { overflow-x: auto; }
+  table.camp { min-width: 560px; }
+  @media screen and (max-width: 699px) {
+    table.lista thead { display: none; }
+    table.lista, table.lista tbody { display: block; }
+    table.lista tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    table.lista td { border: 0; padding: 0; }
+    table.lista .ubi { grid-area: 1 / 1; font-weight: 700; font-size: 15px; } table.lista .cod { grid-area: 1 / 2; color: var(--muted); }
+    table.lista td:nth-child(3) { grid-column: 1 / -1; } table.lista .fec { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+    table.lista .fec::before { content: "Revisado: "; }
+  }
+
+  /* ===== Escrito al Ayuntamiento ===== */
+  .inc-item { border-top: 1px solid var(--line); padding: 12px 0; display: grid; grid-template-columns: 24px 1fr; gap: 4px 10px; }
+  .inc-item:first-child { border-top: 0; }
+  .inc-item > input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--acento); }
+  .inc-item b { font-size: 15px; }
+  .inc-item p { margin: 2px 0 8px; font-size: 14px; color: var(--muted); }
+  .inc-item textarea { font-size: 15px; padding: 8px 11px; min-height: 0; line-height: 1.4; field-sizing: content; }
+  .inc-item.fuera { opacity: .5; }
+  .grupo-cab { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: 20px 0 4px; }
+  .grupo-cab h3 { margin: 0; }
+  .papel { background: #fff; color: #111; border-radius: 6px; padding: clamp(20px, 6vw, 62px); font: 11pt/1.5 Arial, Helvetica, sans-serif; box-shadow: 0 2px 14px rgba(0,0,0,.3); overflow-wrap: anywhere; }
+  .papel p { margin: 0 0 10pt; }
+  .papel h4 { font-size: 11.5pt; margin: 16pt 0 6pt; color: #111; }
+  .papel .dest { margin-bottom: 18pt; }
+  .papel table { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.35; table-layout: fixed; }
+  .papel th, .papel td { border: 1px solid #999; padding: 4pt 5pt; text-align: left; vertical-align: top; }
+  .papel th { background: #e9efe9; }
+  .papel a { color: #1a4f8b; }
+  .papel .firma { margin-top: 24pt; }
+  .papel .junto { break-inside: avoid; }
+  #escCuerpo .corta { field-sizing: content; }
+  @media print {
+    @page { size: A4; margin: 18mm 16mm; }
+    .hdr, footer, .noprint, .toast, .barra, .modal { display: none !important; }
+    :root, :root[data-tema] { --bg: #fff; --panel: #fff; --campo-bg: #fff; --txt: #000; --muted: #444; --line: #ccc; --campo: #999; --acento: #215732; }
+    html, body { background: #fff !important; color: #000; }
+    .panel { border: 0; padding: 0; }
+    main.wrap { padding: 0; max-width: none; }
+    .papel { box-shadow: none; padding: 0; border-radius: 0; }
+    .papel thead, table.inf thead { display: table-header-group; }
+    .papel tr, table.inf tr { break-inside: avoid; }
+    .s-bg-ok, .s-bg-ko, .s-bg-inc, .s-bg-nl, .s-bg-sd, .hbar .p i, .pin, .papel th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .t-ok, .t-ko, .t-inc, .t-nl, .t-sd, .kpi b { color: #000 !important; }
+    .panel { break-inside: auto; margin-bottom: 8mm; }
+    .solo-print { display: block !important; }
+  }
+  .solo-print { display: none; }
+</style>
+<script>
+  /* Aplica el tema antes de pintar (evita parpadeo) */
+  (function () {
+    var t = 'noche';
+    try { t = JSON.parse(localStorage.getItem('hidrantes.tema')) || 'noche'; } catch (e) {}
+    if (t === 'auto') t = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'claro' : 'noche';
+    document.documentElement.setAttribute('data-tema', t);
+  })();
+</script>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="wrap">
+    <div class="fila-logo">
+      <img class="logo" alt="CPEIS · Provincia de Sevilla" src="data:image/png;base64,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">
+      <div class="estado">
+        <span class="dot" id="estadoRed">En línea</span>
+        <span class="pend" id="estadoPend" hidden></span>
+      </div>
+    </div>
+    <div class="fila-nav">
+      <div class="brand">
+        <div class="brand-mark">H</div>
+        <div class="brand-text">
+          Red de hidrantes
+          <span class="sub" id="subParque">CPEIS · no oficial</span>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Secciones">
+        <button class="tab" role="tab" data-v="mapa" aria-selected="true">Mapa</button>
+        <button class="tab" role="tab" data-v="revision" aria-selected="false">Revisión</button>
+        <button class="tab" role="tab" data-v="informe" aria-selected="false">Informe</button>
+        <button class="tab" role="tab" data-v="escrito" aria-selected="false">Ayuntamiento</button>
+      </nav>
+      <button class="menu" id="btnMenu" aria-label="Ajustes">
+        <span class="ico" aria-hidden="true"><i></i><i></i><i></i></span><span id="menuTxt">Ajustes</span>
+      </button>
+    </div>
+  </div>
+  <div class="franja"></div>
+</header>
+
+<main class="wrap" id="main">
+  <div class="panel" id="sinDatos" hidden></div>
+
+  <!-- ================= MAPA ================= -->
+  <section id="v-mapa">
+    <div class="panel" id="panelMapa">
+      <div class="mapa-cab">
+        <input type="search" id="mapaBuscar" placeholder="Buscar por calle o código…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="filtros" id="mapaFiltros" role="group" aria-label="Estados visibles en el mapa"></div>
+      </div>
+      <div id="mapa" aria-label="Mapa de hidrantes"></div>
+      <div class="acciones" style="margin-top:12px">
+        <button class="btn primary ancho2" id="btnCerca">Hidrantes más cercanos</button>
+        <button class="btn ancho2" id="btnVerTodo">Ver todo el municipio</button>
+      </div>
+      <div class="aviso" id="avisoMapa"></div>
+    </div>
+    <div class="panel" id="panelCerca" hidden>
+      <div class="cab-lista"><h2>Operativos más cercanos</h2><button class="btn link" id="cerrarCerca">Cerrar</button></div>
+      <ul class="lista-h" id="listaCerca"></ul>
+      <p class="ayuda" style="margin:10px 0 0">Distancia en línea recta. El estado es el de la última revisión anotada, no el de ahora mismo.</p>
+    </div>
+    <details class="panel plegable" id="panelGoogle">
+      <summary>Google My Maps <span class="globo" id="globoMapa" hidden></span></summary>
+      <div id="googleCuerpo"></div>
+    </details>
+  </section>
+
+  <!-- ================= REVISIÓN ================= -->
+  <section id="v-revision" hidden>
+    <div id="revLista">
+      <div class="panel" id="revCampana"></div>
+      <div class="panel">
+        <h2>Quién revisa</h2>
+        <div class="chips" id="quienChips"></div>
+        <div style="margin-top:12px"><input type="text" id="quienOtros" maxlength="200" autocapitalize="words" autocomplete="off" placeholder="Otros (bomberos de otros parques): nombre, nombre…"></div>
+        <div class="fila-fecha" style="display:flex;gap:10px 14px;align-items:center;margin-top:14px;flex-wrap:wrap">
+          <label for="revFecha" class="ayuda" style="font-weight:600;font-size:14px">Fecha de la revisión</label>
+          <input type="date" id="revFecha">
+          <button class="btn link" id="btnHoy">Hoy</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="cab-lista"><h2>Hidrantes</h2><button class="btn link" id="revRefrescar">Actualizar</button></div>
+        <div class="chips" id="revFiltros" style="margin-top:10px"></div>
+        <div class="barra-lista">
+          <input type="search" id="revBuscar" placeholder="Calle o código…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <select id="revOrden" aria-label="Orden de la lista">
+            <option value="calle">Por calle</option>
+            <option value="id">Por código</option>
+            <option value="antigua">Revisión más antigua</option>
+            <option value="cerca">Más cercanos a mí</option>
+          </select>
+        </div>
+        <div class="ayuda" id="revCuenta"></div>
+        <ul class="lista-h" id="revItems"></ul>
+      </div>
+    </div>
+    <div id="revForm" hidden></div>
+  </section>
+
+  <!-- ================= INFORME ================= -->
+  <section id="v-informe" hidden>
+    <div id="infCuerpo"></div>
+  </section>
+
+  <!-- ================= AYUNTAMIENTO ================= -->
+  <section id="v-escrito" hidden>
+    <div class="noprint" id="escCuerpo"></div>
+    <div class="papel" id="papel"></div>
+    <div class="acciones noprint" style="margin:16px 0">
+      <button class="btn primary ancho2" id="btnWord">Descargar en Word</button>
+      <button class="btn ancho2" id="btnEscPdf">Imprimir / PDF</button>
+      <button class="btn ancho2" id="btnEscCopiar">Copiar texto</button>
+      <button class="btn ancho2" id="btnEscCompartir" hidden>Compartir</button>
+    </div>
+  </section>
+
+  <!-- ================= AJUSTES ================= -->
+  <section id="v-ajustes" hidden>
+    <button class="volver" id="btnVolver">← Volver</button>
+    <div class="panel">
+      <h2>Conexión</h2>
+      <div class="campo">
+        <label for="cfgUrl">URL de Apps Script</label>
+        <input type="url" id="cfgUrl" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+      </div>
+      <div class="campo">
+        <label for="cfgToken">Token</label>
+        <div>
+          <input type="password" id="cfgToken" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="El mismo que en Code.gs">
+          <label class="ayuda" style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="verToken"> Mostrar token</label>
+        </div>
+      </div>
+      <div class="acciones alinear">
+        <button class="btn primary" id="btnGuardarCfg">Guardar</button>
+        <button class="btn" id="btnPing">Probar conexión</button>
+      </div>
+      <div class="acciones alinear"><div class="aviso" id="avisoCfg"></div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Apariencia</h2>
+      <div class="campo" style="margin-bottom:0">
+        <label for="cfgTema">Tema</label>
+        <select id="cfgTema">
+          <option value="noche">Verde noche</option>
+          <option value="claro">Claro suave</option>
+          <option value="auto">Según el sistema</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Instalar como aplicación</h2>
+      <p class="info" id="infoInstalar"></p>
+      <div class="acciones"><button class="btn primary" id="btnInstalar" hidden>Instalar en este dispositivo</button></div>
+    </div>
+
+    <div class="panel">
+      <h2>Hoja de cálculo</h2>
+      <p class="info" id="infoHoja"></p>
+      <div class="acciones">
+        <button class="btn" id="btnActualizar">Actualizar datos y personal</button>
+        <a class="btn" id="lnkHoja" href="#" target="_blank" rel="noopener" hidden>Abrir la hoja de cálculo</a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Envíos pendientes</h2>
+      <p class="info" id="infoCola"></p>
+      <div id="listaCola"></div>
+      <div class="acciones" style="margin-top:10px">
+        <button class="btn" id="btnReintentar">Reintentar ahora</button>
+        <button class="btn peligro" id="btnVaciarCola">Descartar pendientes</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Ideas y mejoras (Upgrades)</h2>
+      <p class="ayuda" style="margin:0 0 10px">Se guardan solo en este dispositivo. Exporta el TXT para pasárselo a quien mantenga la app.</p>
+      <textarea id="upTxt" style="min-height:90px" placeholder="Ej.: poder adjuntar una foto del hidrante"></textarea>
+      <div class="acciones" style="margin-top:10px">
+        <button class="btn" id="btnUpAdd">Añadir</button>
+        <button class="btn" id="btnUpExport">Exportar TXT</button>
+        <button class="btn" id="btnUpCopy">Copiar</button>
+      </div>
+      <div id="upList" style="margin-top:8px"></div>
+    </div>
+    <p class="ayuda" style="margin:4px 4px 0">Versión <span id="verApp"></span> · Los ajustes se guardan en este navegador o dispositivo.</p>
+  </section>
+</main>
+
+<div class="barra noprint" id="barra" hidden>
+  <div class="barra-in">
+    <div class="prog">
+      <div class="l" id="bTexto"></div>
+      <div class="bar" id="bBarra"><i id="bBar"></i></div>
+    </div>
+    <button class="btn primary" id="btnGuardarBarra" hidden>Guardar revisión</button>
+  </div>
+</div>
+
+<footer>Herramienta personal · no oficial</footer>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true">
+  <div class="modal-c">
+    <h3 id="modalTit"></h3>
+    <div class="cuerpo" id="modalTxt"></div>
+    <div class="acciones">
+      <button class="btn" id="modalNo">Cancelar</button>
+      <button class="btn primary" id="modalSi">Aceptar</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="ficha" hidden role="dialog" aria-modal="true" aria-label="Ficha del hidrante"><div class="modal-c grande" id="fichaCuerpo"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Petición original (se incluye al exportar las ideas en TXT) -->
+<script type="text/plain" id="promptOriginal">Revisa el drive, ahi encontraras una hoja de calculo llamada Marchena. Hidrantes que sera soporte para un aplicativo que permitirá acceder al mapa de hidrantes que tengo en google my maps: [enlace omitido: está en la pestaña Configuración de la hoja] la idea es copiar la estetica de HTML creado anteriormente como el de CPEIS Check list, para operar inter operar con el mapa y hacer mas funciones. Inicialmente se me ocurre que tendriamos un primer tab, que integraria un visor del mapa de hidrantes (al abrir nos pedirá el link o debemos ver como hacerlo ya que posteriormente el mapa estara como privado), una segunda tab "Revision" de forma que durante Enero, Abril, Julio y Octubre, se hace una revision de los campos que procedan, actualizando los datos anteriores y quedando como validos los ultimos. Una tercera Tab Informe, que mostrará un informe de la situacion actual de la red de hidrantes del municipio. Una ultima cuarta tab que lo que hace es crear el documento que redacta todas las incidencias que deben ser comunicadas al ayto para ser solventadas. Como integrarlo en un repositorio de github, y tal lo tengo controlado. Dame los archivos como anteriormente hicistes con los otros aplicativos y si tengo dudas, te lo indico. Entiendo que tienes acceso al map de google my maps, a la hoja de calculo y a los anteriores aplicativos en el ambioto del servicio contra incendio para implementar esto y que tenga una estetica similar
+
+[Decisión 20261219] El mapa lo dibuja la app con las coordenadas de la hoja (pestaña Datos), no con el visor de Google: incrustar un mapa de My Maps exige que sea público. El enlace de My Maps y los datos se sirven desde Apps Script con token y no están en el repositorio. My Maps no tiene API de escritura: después de cada campaña se vuelca la hoja con «Volver a importar → Actualizar los elementos que coinciden» (id con id).</script>
+<script src="leaflet.js"></script>
+<script>
+(() => {
+  'use strict';
+  const APP_VERSION = '20261219';
+  const ZONA = 'Europe/Madrid';
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+  /* Estados: clase → símbolo, nombre */
+  const EST = {
+    ok: { s: 'H', t: 'Operativo' },
+    inc: { s: '!', t: 'Operativo con incidencia' },
+    ko: { s: '✕', t: 'No operativo' },
+    nl: { s: '?', t: 'No localizado' },
+    sd: { s: '–', t: 'Sin datos' }
+  };
+  const ORDEN_EST = ['ok', 'inc', 'ko', 'nl', 'sd'];
+
+  /* Campos que se pueden cambiar en la revisión */
+  const CAMPOS = [
+    { k: 'presion', t: 'Presión (bar)', tipo: 'num', medio: true },
+    { k: 'racor', t: 'Racor (mm)', tipo: 'num', medio: true, lista: ['45', '70', '100'] },
+    { k: 'salidas', t: 'Salidas', medio: true, lista: ['1 salida', '2 salidas', 'Salida siamesa', 'Salida siamesa con racor ciego'] },
+    { k: 'tipo', t: 'Tipo', medio: true, lista: ['Enterrado en arqueta', 'De columna'] },
+    { k: 'ubicacion', t: 'Ubicación' },
+    { k: 'accesibilidad', t: 'Accesibilidad', area: true, ph: 'Cómo encontrarlo y llegar a él con el camión' },
+    { k: 'observaciones', t: 'Observaciones', area: true, ph: 'Notas para los compañeros. No salen en el escrito al Ayuntamiento.' }
+  ];
+  const NOMBRE_CAMPO = { estado: 'Estado', motivo: 'Motivo', incidencias: 'Incidencias' };
+  CAMPOS.forEach((c) => { NOMBRE_CAMPO[c.k] = c.t; });
+
+  /* ---------------- Almacenamiento local ---------------- */
+  const PREF = 'hidrantes.';
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(PREF + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(PREF + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(PREF + k); } catch (e) {} }
+  };
+
+  let cfg = Object.assign({ url: '', token: '' }, store.get('cfg', {}));
+  let ini = store.get('inicio', null);             // última respuesta de action=inicio
+  let cola = store.get('cola', []);
+  let upgrades = store.get('upgrades', []);
+  let quien = store.get('quien', { dia: '', personas: [], otros: '' });
+  let escrito = store.get('escrito', {});          // textos y casillas del escrito
+  let vistaActual = 'mapa', vistaPrevia = 'mapa';
+  let enviando = false, ultimoError = null, cargando = null;
+  let H = [];                                      // hidrantes con las revisiones pendientes ya aplicadas
+  let F = null;                                    // ficha de revisión abierta
+  let yo = null;                                   // { lat, lng }
+  let revFecha = '', revFiltro = '', revScroll = 0;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
+  const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const frase = (s) => { s = String(s || '').trim(); return s && !/[.!?…]$/.test(s) ? s + '.' : s; };
+  const nuevoUid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '-' + Math.random().toString(36).slice(2, 10);
+
+  /* ---------------- Fechas (hora de Madrid) ---------------- */
+  function partesMadrid(ms) {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(new Date(ms)).reduce((o, x) => (o[x.type] = x.value, o), {});
+    return { iso: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };
+  }
+  const hoyISO = () => partesMadrid(Date.now()).iso;
+  const fmtFecha = (ms) => { const p = partesMadrid(ms); return `${esp(p.iso)} ${p.hora}`; };
+  const esp = (iso) => iso.split('-').reverse().join('/');
+  const partes = (iso) => { const [a, m, d] = iso.split('-').map(Number); return { anio: a, mes: m, dia: d }; };
+  const dosd = (n) => String(n).padStart(2, '0');
+  /** «06/09/2022» → 2022-09-06 · «09/2022» → 2022-09-00 · otra cosa → '' */
+  function isoDe(s) {
+    let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim());
+    if (m) return `${m[3]}-${dosd(m[2])}-${dosd(m[1])}`;
+    m = /^(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim());
+    return m ? `${m[2]}-${dosd(m[1])}-00` : '';
+  }
+  const fechaUTC = (iso) => { const p = partes(iso); return Date.UTC(p.anio, p.mes - 1, p.dia || 1, 12); };
+  const diasEntre = (a, b) => Math.round((fechaUTC(b) - fechaUTC(a)) / 864e5);
+  const fechaTexto = (iso) => { const p = partes(iso); return `${p.dia} de ${MESES[p.mes - 1]} de ${p.anio}`; };
+
+  /* ---------------- Campañas ---------------- */
+  const conf = () => (ini && ini.config) || {};
+  const mesesCamp = () => (conf().campanas && conf().campanas.length ? conf().campanas : [1, 4, 7, 10]);
+  const campanaDe = (iso) => (iso && mesesCamp().indexOf(partes(iso).mes) >= 0 ? iso.slice(0, 7) : '');
+  const nombreCamp = (c) => { const [a, m] = c.split('-').map(Number); return `${MESES[m - 1]} de ${a}`; };
+  function proximaCampana(iso) {
+    const p = partes(iso);
+    for (let i = 1; i <= 12; i++) {
+      const m = (p.mes - 1 + i) % 12 + 1, a = p.anio + Math.floor((p.mes - 1 + i) / 12);
+      if (mesesCamp().indexOf(m) >= 0) return `${a}-${dosd(m)}`;
+    }
+    return '';
+  }
+  const revisadoEn = (h, camp) => !!camp && h.iso.slice(0, 7) === camp;
+
+  /* ---------------- Avisos ---------------- */
+  let toastT;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+  const avisoTimers = {};
+  function aviso(msg, tipo = 'ok', id = 'avisoCfg', ms = 6000) {
+    const el = $(id); if (!el) return;
+    el.textContent = msg; el.className = 'aviso ' + tipo;
+    clearTimeout(avisoTimers[id]);
+    if (ms) avisoTimers[id] = setTimeout(() => { el.textContent = ''; }, ms);
+  }
+  let modalRes = null;
+  function confirmar(titulo, texto, si = 'Aceptar', no = 'Cancelar') {
+    $('modalTit').textContent = titulo; $('modalTxt').textContent = texto;
+    $('modalSi').textContent = si; $('modalNo').textContent = no; $('modalNo').hidden = !no;
+    $('modal').hidden = false; $('modalSi').focus();
+    return new Promise((res) => { modalRes = res; });
+  }
+  function cerrarModal(v) { $('modal').hidden = true; if (modalRes) { const r = modalRes; modalRes = null; r(v); } }
+
+  /* ---------------- Comunicación con Apps Script ---------------- */
+  function fetchT(url, opt, ms) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), ms);
+    return fetch(url, Object.assign({}, opt, { signal: c.signal, redirect: 'follow' })).finally(() => clearTimeout(t));
+  }
+  async function leerRespuesta(r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text();
+    let j;
+    try { j = JSON.parse(t); }
+    catch (e) { throw new Error('Respuesta no válida. Comprueba que la URL termina en /exec y que el acceso es "Cualquier usuario".'); }
+    if (!j.ok) {
+      const err = new Error(j.error === 'token' ? 'Token incorrecto' : (j.error || 'Error del servidor'));
+      err.token = j.error === 'token';
+      throw err;
+    }
+    return j;
+  }
+  function errorLegible(e) {
+    if (e && e.name === 'AbortError') return 'Tiempo de espera agotado';
+    if (e && (e.message === 'Load failed' || e.message === 'Failed to fetch' || /NetworkError/.test(e.message))) return 'Sin conexión con el servidor';
+    return (e && e.message) || 'Error';
+  }
+  async function apiGet(params, ms = 25000) {
+    if (!cfg.url) throw new Error('Falta la URL en Ajustes');
+    const qs = new URLSearchParams(Object.assign({}, params, { token: cfg.token, _: Date.now() }));
+    return leerRespuesta(await fetchT(cfg.url + (cfg.url.includes('?') ? '&' : '?') + qs.toString(), { method: 'GET' }, ms));
+  }
+  async function apiPost(obj, ms = 60000) {
+    if (!cfg.url) throw new Error('Falta la URL en Ajustes');
+    // Cuerpo JSON como texto plano y sin cabeceras propias → sin preflight CORS.
+    return leerRespuesta(await fetchT(cfg.url, { method: 'POST', body: JSON.stringify(Object.assign({ token: cfg.token }, obj)) }, ms));
+  }
+
+  /* ---------------- Datos ---------------- */
+  function claseDe(h) {
+    if (h.estado === 'Operativo') return h.incidencias ? 'inc' : 'ok';
+    if (h.estado === 'No operativo') return 'ko';
+    if (h.estado === 'No localizado') return 'nl';
+    return 'sd';
+  }
+  function aplicarRevision(h, q) {
+    const f = q.fecha;
+    if (h.iso && f < h.iso) return;                       // hay otra posterior en la hoja
+    Object.assign(h, q.cambios || {});
+    if (h.estado !== 'No operativo') h.motivo = '';
+    h.fecha = esp(f); h.iso = f; h.por = q.por; h.pendiente = true;
+  }
+  /** Reconstruye H a partir de la última lectura y de lo que aún no se ha enviado. */
+  function reconstruir() {
+    H = ((ini && ini.hidrantes) || []).map((r) => {
+      const h = Object.assign({}, r);
+      const m = /POINT\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)/i.exec(h.wkt || '');
+      h.lng = m ? Number(m[1]) : null; h.lat = m ? Number(m[2]) : null;
+      h.iso = isoDe(h.fecha);
+      h.nfotos = Number(h.fotos) || 0;
+      return h;
+    });
+    cola.filter((q) => !q.error).sort((a, b) => a.creado - b.creado).forEach((q) => { const h = H.find((x) => x.id === q.id); if (h) aplicarRevision(h, q); });
+    H.forEach((h) => { h.c = claseDe(h); });
+  }
+  const hid = (id) => H.find((h) => h.id === id);
+  const cuenta = (c) => H.filter((h) => h.c === c).length;
+  const pin = (c, peq) => `<span class="pin ${c}${peq ? ' peq' : ''}" aria-hidden="true">${EST[c].s}</span>`;
+  const estHtml = (c) => `<span class="est t-${c}">${pin(c, true)}${EST[c].t}</span>`;
+  const problema = (h) => h.c === 'ko' ? [frase(h.motivo) || 'No funciona. Causa sin anotar.', frase(h.incidencias)].filter(Boolean).join(' ') : h.c === 'nl' ? (frase(h.incidencias) || 'No se ha localizado en la ubicación registrada.') : frase(h.incidencias);
+
+  function pintarEstado() {
+    const red = $('estadoRed');
+    if (!navigator.onLine) { red.textContent = 'Sin conexión'; red.className = 'dot off'; }
+    else if (enviando) { red.textContent = 'Enviando…'; red.className = 'dot busy'; }
+    else if (!cfg.url) { red.textContent = 'Sin configurar'; red.className = 'dot off'; }
+    else if (ultimoError) { red.textContent = 'Servidor no disponible'; red.className = 'dot off'; }
+    else { red.textContent = 'En línea'; red.className = 'dot'; }
+    const p = $('estadoPend');
+    p.hidden = !cola.length;
+    p.textContent = plural(cola.length, 'revisión pendiente', 'revisiones pendientes');
+    $('infoCola').textContent = cola.length
+      ? `${plural(cola.length, 'revisión guardada', 'revisiones guardadas')} en este dispositivo a la espera de enviarse.`
+      : 'No hay nada pendiente de enviar.';
+    $('listaCola').innerHTML = cola.map((q) => `<div class="q-item"><div class="t">${esc(q.id)} · ${esc(q.ubicacion || '')}
+      <span class="d">Revisión del ${esc(esp(q.fecha))} · ${esc(q.por)} · guardada ${esc(fmtFecha(q.creado))}</span>
+      ${q.error ? `<span class="e">${esc(q.error)}</span>` : ''}</div>
+      ${enviando ? '' : `<button class="x" data-qborrar="${esc(q.uid)}">Descartar</button>`}</div>`).join('');
+    $('btnVaciarCola').disabled = !cola.length;
+    $('subParque').textContent = conf().municipio || 'CPEIS · no oficial';
+    const t = ini && ini.t;
+    $('infoHoja').textContent = ini
+      ? `«${ini.hoja}»: ${plural(H.length, 'hidrante', 'hidrantes')} y ${plural((ini.personal || []).length, 'persona', 'personas')}${t ? ' · actualizado el ' + fmtFecha(t) : ''}.`
+      : 'Aún no se ha cargado nada. Configura la conexión y pulsa «Actualizar».';
+    const a = $('lnkHoja'); a.hidden = !(ini && ini.url); if (ini && ini.url) a.href = ini.url;
+  }
+  function pintarSinDatos() {
+    const el = $('sinDatos');
+    const falta = !H.length && vistaActual !== 'ajustes';
+    el.hidden = !falta;
+    if (!falta) return;
+    el.innerHTML = cfg.url
+      ? `<div class="vacio-app"><h3>${cargando ? 'Cargando los hidrantes…' : 'No se han podido cargar los hidrantes'}</h3><p>${cargando ? 'La primera vez tarda unos segundos.' : esc(ultimoError ? errorLegible(ultimoError) : 'La hoja no tiene filas en «Datos».')}</p>${cargando ? '' : '<button class="btn primary" data-recargar>Reintentar</button>'}</div>`
+      : '<div class="vacio-app"><h3>Falta conectar la app con la hoja</h3><p>Pega en Ajustes la URL de Apps Script y el token.</p><button class="btn primary" data-ir-ajustes>Abrir Ajustes</button></div>';
+  }
+
+  async function cargarInicio(silencioso) {
+    if (!cfg.url) return false;
+    if (cargando) return cargando;
+    cargando = (async () => {
+      try {
+        const j = await apiGet({ action: 'inicio' });
+        j.t = Date.now(); ini = j; store.set('inicio', ini);
+        ultimoError = null;
+        if (!silencioso) aviso(`Actualizado: ${plural(j.hidrantes.length, 'hidrante', 'hidrantes')} y ${plural(j.personal.length, 'persona', 'personas')}.`, 'ok');
+        return true;
+      } catch (e) {
+        ultimoError = e;
+        if (!silencioso) aviso('No se pudo actualizar: ' + errorLegible(e), 'err', 'avisoCfg', 9000);
+        return false;
+      }
+    })();
+    pintarSinDatos();
+    const ok = await cargando;
+    cargando = null;
+    refrescar();
+    return ok;
+  }
+  /** Repinta la vista actual con los datos más recientes. No toca una ficha de revisión a medias. */
+  function refrescar() {
+    reconstruir(); pintarEstado(); pintarSinDatos(); ocultarSinDatos();
+    if (vistaActual === 'mapa') pintarMapa();
+    if (vistaActual === 'revision' && !F) pintarRevision();
+    if (vistaActual === 'informe') pintarInforme();
+    if (vistaActual === 'escrito') pintarEscrito();
+  }
+  function ocultarSinDatos() {
+    const hay = H.length > 0;
+    ['mapa', 'revision', 'informe', 'escrito'].forEach((v) => { $('v-' + v).hidden = v !== vistaActual || !hay; });
+    pintarBarra();
+  }
+
+  /* =========================================================
+   *  MAPA
+   * ========================================================= */
+  let mapa = null, capa = null, marcaYo = null, encuadrado = false, verGoogle = false;
+  const marcas = {};
+  let visibles = new Set(store.get('visibles', ORDEN_EST));
+
+  const IGN = (serv, layer) => `https://www.ign.es/wmts/${serv}?layer=${layer}&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}`;
+  function crearMapa() {
+    if (mapa || !window.L) return;
+    const bases = {
+      'Callejero': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { referrerPolicy: 'strict-origin-when-cross-origin', maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }),
+      'Mapa oficial (IGN)': L.tileLayer(IGN('ign-base', 'IGNBaseTodo'), { maxZoom: 20, maxNativeZoom: 18, attribution: 'CC-BY 4.0 <a href="https://www.scne.es" target="_blank" rel="noopener">scne.es</a>' }),
+      'Foto aérea (PNOA)': L.tileLayer(IGN('pnoa-ma', 'OI.OrthoimageCoverage'), { maxZoom: 20, maxNativeZoom: 19, attribution: 'PNOA CC-BY 4.0 <a href="https://www.scne.es" target="_blank" rel="noopener">scne.es</a>' })
+    };
+    const elegida = bases[store.get('base', 'Callejero')] || bases.Callejero;
+    mapa = L.map('mapa', { maxZoom: 20, layers: [elegida], zoomControl: false });
+    L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
+    mapa.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+    L.control.layers(bases, null, { position: 'topright' }).addTo(mapa);
+    L.control.scale({ imperial: false }).addTo(mapa);
+    mapa.on('baselayerchange', (e) => store.set('base', e.name));
+    capa = L.layerGroup().addTo(mapa);
+    mapa.setView([40, -4], 6);
+  }
+  function pintarMapa() {
+    pintarGoogle();
+    $('mapaFiltros').innerHTML = ORDEN_EST.filter((c) => cuenta(c) || c !== 'inc').map((c) =>
+      `<button class="filtro" data-filtro="${c}" aria-pressed="${visibles.has(c)}">${pin(c, true)}${c === 'inc' ? 'Con incidencia' : EST[c].t} <b>${cuenta(c)}</b></button>`).join('');
+    if (!H.length) return;
+    crearMapa();
+    if (!mapa) { aviso('No se ha podido cargar el mapa. Comprueba que leaflet.js está en el repositorio.', 'err', 'avisoMapa', 0); return; }
+    mapa.invalidateSize();
+    capa.clearLayers();
+    Object.keys(marcas).forEach((k) => delete marcas[k]);
+    const q = norm($('mapaBuscar').value);
+    const pts = H.filter((h) => h.lat != null && visibles.has(h.c) && (!q || norm(h.id + ' ' + h.ubicacion).includes(q)));
+    pts.forEach((h) => {
+      const m = L.marker([h.lat, h.lng], {
+        icon: L.divIcon({ className: '', html: `<span class="pin ${h.c}">${EST[h.c].s}</span>`, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] }),
+        title: `${h.ubicacion} · ${EST[h.c].t}`, alt: `${h.id}, ${h.ubicacion}, ${EST[h.c].t}`, zIndexOffset: h.c === 'ok' ? 0 : 200
+      });
+      m.bindPopup(() => popHtml(h), { maxWidth: 290, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 12] });
+      m.addTo(capa); marcas[h.id] = m;
+    });
+    if (q) {
+      aviso(pts.length ? `${plural(pts.length, 'hidrante coincide', 'hidrantes coinciden')} con la búsqueda.` : 'Ningún hidrante visible coincide con la búsqueda.', pts.length ? 'ok' : 'warn', 'avisoMapa', 0);
+      if (pts.length) encuadrar(pts, 18);
+    } else {
+      if ($('avisoMapa').dataset.q) $('avisoMapa').textContent = '';
+      if (!encuadrado) { encuadrar(H.filter((h) => h.lat != null)); encuadrado = true; }
+    }
+    $('avisoMapa').dataset.q = q ? '1' : '';
+    const sin = H.filter((h) => h.lat == null).length;
+    if (sin && !q) aviso(`${plural(sin, 'hidrante no tiene', 'hidrantes no tienen')} coordenadas en la columna WKT.`, 'warn', 'avisoMapa', 0);
+  }
+  function encuadrar(pts, max) { if (mapa && pts.length) mapa.fitBounds(L.latLngBounds(pts.map((h) => [h.lat, h.lng])), { padding: [28, 28], maxZoom: max || 17 }); }
+  const urlLlegar = (h) => `https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`;
+  const urlPunto = (h) => `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lng}`;
+  function popHtml(h) {
+    const p = problema(h);
+    return `<div class="pop"><span class="cod">${esc(h.id)}</span><b class="calle">${esc(h.ubicacion)}</b>${estHtml(h.c)}
+      ${p && h.c !== 'ok' ? `<p>${esc(p)}</p>` : ''}
+      <p class="ayuda">${h.fecha ? 'Revisado: ' + esc(h.fecha) : 'Sin fecha de revisión'}${h.presion ? ' · ' + esc(h.presion) + ' bar' : ''}${h.racor ? ' · racor ' + esc(h.racor) : ''}</p>
+      <div class="acciones"><button class="btn peq" data-ficha="${esc(h.id)}">Ficha</button><button class="btn peq" data-revisar="${esc(h.id)}">Revisar</button>
+      <a class="btn peq" href="${esc(urlLlegar(h))}" target="_blank" rel="noopener">Cómo llegar</a></div></div>`;
+  }
+  function verEnMapa(id) {
+    const h = hid(id); if (!h || h.lat == null) return;
+    $('ficha').hidden = true;
+    if (!visibles.has(h.c)) { visibles.add(h.c); store.set('visibles', [...visibles]); }
+    $('mapaBuscar').value = '';
+    encuadrado = true;
+    mostrar('mapa');
+    if (mapa) { mapa.setView([h.lat, h.lng], 18); if (marcas[id]) marcas[id].openPopup(); }
+  }
+
+  /* ---- Posición y más cercanos ---- */
+  function distancia(a, b) {
+    const R = 6371000, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  const metros = (m) => m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+  function ubicarme() {
+    return new Promise((res, rej) => {
+      if (!navigator.geolocation) { rej(new Error('Este dispositivo no da la ubicación.')); return; }
+      navigator.geolocation.getCurrentPosition(
+        (p) => { yo = { lat: p.coords.latitude, lng: p.coords.longitude }; res(yo); },
+        (e) => rej(new Error(e.code === 1 ? 'Hay que permitir el acceso a la ubicación en el navegador.' : 'No se ha podido obtener la ubicación.')),
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 });
+    });
+  }
+  async function masCercanos() {
+    aviso('Buscando tu posición…', 'warn', 'avisoMapa', 0);
+    try { await ubicarme(); } catch (e) { aviso(e.message, 'err', 'avisoMapa', 9000); return; }
+    aviso('', 'ok', 'avisoMapa', 0);
+    const cerca = H.filter((h) => h.lat != null && (h.c === 'ok' || h.c === 'inc')).map((h) => ({ h, d: distancia(yo, h) })).sort((a, b) => a.d - b.d).slice(0, 5);
+    if (mapa) {
+      if (marcaYo) marcaYo.remove();
+      marcaYo = L.marker([yo.lat, yo.lng], { icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }), title: 'Tu posición', zIndexOffset: 900 }).addTo(mapa);
+      mapa.fitBounds(L.latLngBounds([[yo.lat, yo.lng]].concat(cerca.slice(0, 3).map((x) => [x.h.lat, x.h.lng]))), { padding: [40, 40], maxZoom: 18 });
+    }
+    $('panelCerca').hidden = false;
+    $('listaCerca').innerHTML = cerca.map(({ h, d }) => `<li><button class="fila-h" data-ver="${esc(h.id)}">${pin(h.c)}
+      <span class="tx"><b>${esc(h.ubicacion)}</b><small>${esc(h.id)}${h.c === 'inc' ? ' · ' + esc(h.incidencias) : ''}${h.racor ? ' · racor ' + esc(h.racor) : ''}</small></span><span class="dch"><b>${metros(d)}</b></span></button></li>`).join('');
+  }
+
+  /* ---- Google My Maps ---- */
+  const midDe = (u) => { const m = /[?&]mid=([\w-]+)/.exec(u || ''); return m && /\/maps\/d\//.test(u) ? m[1] : ''; };
+  function pintarGoogle() {
+    const c = conf(), mid = midDe(c.mapa), n = (ini && ini.sinVolcar) || 0;
+    const g = $('globoMapa'); g.hidden = !n; g.textContent = n;
+    if (!ini) { $('googleCuerpo').innerHTML = ''; return; }
+    const formulario = `<div class="campo" style="grid-template-columns:1fr;margin-bottom:10px"><label for="mapaUrl" style="text-align:left">Enlace del mapa</label>
+      <input type="url" id="mapaUrl" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://www.google.com/maps/d/edit?mid=…" value="${esc(c.mapa || '')}"></div>
+      <div class="acciones"><button class="btn" data-g="guardar">Guardar enlace</button></div>
+      <p class="ayuda">Se guarda en la pestaña Configuración de la hoja. Basta con ponerlo una vez: los demás dispositivos lo reciben solos.</p><div class="aviso" id="avisoGoogle"></div>`;
+    if (!mid) { $('googleCuerpo').innerHTML = `<p class="info">Pega el enlace de tu mapa de Google My Maps para abrirlo desde aquí.</p>${formulario}`; return; }
+    const cen = H.filter((h) => h.lat != null);
+    const ll = cen.length ? `&ll=${(cen.reduce((a, h) => a + h.lat, 0) / cen.length).toFixed(5)}%2C${(cen.reduce((a, h) => a + h.lng, 0) / cen.length).toFixed(5)}&z=14` : '';
+    $('googleCuerpo').innerHTML = `
+      <div class="acciones"><a class="btn primary" href="https://www.google.com/maps/d/edit?mid=${esc(mid)}${ll}" target="_blank" rel="noopener">Abrir en My Maps</a>
+        <button class="btn" data-g="ver" aria-pressed="${verGoogle}">${verGoogle ? 'Ocultar el visor' : 'Ver aquí el mapa de Google'}</button></div>
+      ${verGoogle ? `<iframe class="marco" title="Google My Maps" src="https://www.google.com/maps/d/embed?mid=${esc(mid)}${ll}"></iframe>
+        <p class="ayuda" style="margin:6px 0 0">Google solo muestra aquí los mapas públicos. Si el tuyo es privado, ábrelo en My Maps con una cuenta que tenga acceso.</p>` : ''}
+      <h3>Llevar las revisiones a My Maps</h3>
+      <p class="info" style="margin-bottom:4px">${n ? `${plural(n, 'hidrante revisado', 'hidrantes revisados')} sin pasar a My Maps.` : 'No hay revisiones sin pasar a My Maps.'}${c.sincronizado ? ` Última vez: ${esc(esp(c.sincronizado.slice(0, 10)) + c.sincronizado.slice(10, 16))}.` : ''}</p>
+      <p class="ayuda">Google no permite hacerlo de forma automática. El mapa de esta app sí está siempre al día.</p>
+      <ol class="pasos"><li>Abre el mapa en My Maps desde un ordenador.</li>
+        <li>En la capa de hidrantes: ⋮ → Volver a importar y combinar → Volver a importar → <b>Actualizar los elementos que coinciden</b>.</li>
+        <li>Elige la hoja «${esc(ini.hoja)}» y empareja <b>id</b> con <b>id</b>.</li><li>Vuelve aquí y pulsa el botón.</li></ol>
+      <div class="acciones"><button class="btn" data-g="hecho">Ya está actualizado</button></div><div class="aviso" id="avisoGoogle"></div>
+      <details style="margin-top:14px"><summary class="ayuda" style="cursor:pointer">Cambiar el enlace del mapa</summary><div style="margin-top:10px">${formulario.replace(' id="avisoGoogle"', '')}</div></details>`;
+  }
+  async function guardarConfig(clave, valor, okMsg) {
+    aviso('Guardando…', 'warn', 'avisoGoogle', 0);
+    try {
+      const j = await apiPost({ accion: 'config', clave, valor });
+      ini.config[clave] = j.valor;
+      if (clave === 'sincronizado') ini.sinVolcar = 0;
+      store.set('inicio', ini);
+      pintarGoogle(); toast(okMsg);
+    } catch (e) { aviso('No se ha podido guardar: ' + errorLegible(e), 'err', 'avisoGoogle', 9000); }
+  }
+
+  /* ---- Ficha ---- */
+  async function abrirFicha(id) {
+    const h = hid(id); if (!h) return;
+    const mid = midDe(conf().mapa);
+    const fila = (t, v) => v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '';
+    $('fichaCuerpo').innerHTML = `<div class="ficha-cab">${pin(h.c)}<div class="tx"><span class="cod">${esc(h.id)}</span><b>${esc(h.ubicacion)}</b></div><button class="btn peq" data-cerrar-ficha>Cerrar</button></div>
+      <dl class="datos"><dt>Estado</dt><dd class="t-${h.c}"><b>${EST[h.c].t}</b>${h.pendiente ? ' <span class="ayuda">(pendiente de envío)</span>' : ''}</dd>
+        ${fila('Motivo', h.motivo)}${fila('Incidencias', h.incidencias)}
+        <dt>Última revisión</dt><dd>${esc(h.fecha || 'Sin fecha')}${h.por ? ' · ' + esc(h.por) : ''}</dd>
+        ${fila('Presión', h.presion && h.presion + ' bar')}${fila('Racor', h.racor && h.racor + ' mm')}${fila('Salidas', h.salidas)}${fila('Tipo', h.tipo)}
+        ${fila('Acceso', h.accesibilidad)}${fila('Observaciones', h.observaciones)}${h.nfotos ? fila('Fotos', plural(h.nfotos, 'foto', 'fotos') + ' en My Maps') : ''}</dl>
+      <div class="acciones" style="margin-top:16px;justify-content:flex-start"><button class="btn primary" data-revisar="${esc(h.id)}">Revisar</button>
+        ${h.lat != null ? `<button class="btn" data-en-mapa="${esc(h.id)}">Ver en el mapa</button><a class="btn" href="${esc(urlLlegar(h))}" target="_blank" rel="noopener">Cómo llegar</a>
+        ${mid ? `<a class="btn" href="https://www.google.com/maps/d/viewer?mid=${esc(mid)}&ll=${h.lat}%2C${h.lng}&z=19" target="_blank" rel="noopener">Abrir en My Maps</a>` : ''}` : ''}</div>
+      <h3>Historial de revisiones</h3><div id="histCuerpo" class="ayuda">Cargando…</div>`;
+    $('ficha').hidden = false;
+    try {
+      const j = await apiGet({ action: 'historial', id });
+      if ($('ficha').hidden) return;
+      $('histCuerpo').className = '';
+      $('histCuerpo').innerHTML = j.historial.length ? `<ul class="hist">${j.historial.map((r) => `<li><span class="meta">${esc(r.fecha)} · ${esc(r.por)}${r.aplicada ? '' : ' · no aplicada, había otra posterior'}</span>\n<b>${esc(r.estado)}</b> · ${esc(r.cambios)}</li>`).join('')}</ul>`
+        : '<p class="ayuda" style="margin:0">Todavía no hay revisiones hechas con la app.</p>';
+    } catch (e) { if ($('histCuerpo')) $('histCuerpo').textContent = 'No se puede cargar ahora: ' + errorLegible(e); }
+  }
+
+  /* =========================================================
+   *  REVISIÓN
+   * ========================================================= */
+  const textoQuien = () => quien.personas.concat(String(quien.otros || '').split(',').map((s) => s.trim()).filter(Boolean)).join(', ');
+  function guardarQuien() { quien.dia = hoyISO(); store.set('quien', quien); }
+  function pintarRevision() {
+    $('revLista').hidden = false; $('revForm').hidden = true;
+    const hoy = hoyISO();
+    if (!revFecha || revFecha > hoy) revFecha = hoy;
+    if (quien.dia !== hoy) quien = { dia: hoy, personas: [], otros: '' };
+    $('revFecha').value = revFecha; $('revFecha').max = hoy;
+    const camp = campanaDe(revFecha);
+    const hechos = H.filter((h) => revisadoEn(h, camp)).length;
+    const prox = proximaCampana(revFecha);
+    $('revCampana').innerHTML = camp
+      ? `<div class="resumen-cab"><h2>Campaña de ${esc(nombreCamp(camp))}</h2><span class="ayuda">Vale siempre la última revisión</span></div>
+        <div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><b>${hechos}/${H.length}</b><span>revisados</span></div>
+        <div class="kpi"><b>${H.length - hechos}</b><span>pendientes</span></div>
+        <div class="kpi k-ko"><b>${H.filter((h) => revisadoEn(h, camp) && h.c !== 'ok').length}</b><span>con problemas</span></div></div>`
+      : `<h2>Fuera de campaña</h2><p class="info" style="margin-bottom:6px">La próxima campaña es la de <b>${esc(nombreCamp(prox))}</b>${revFecha === hoy ? `, dentro de ${plural(diasEntre(hoy, prox + '-01'), 'día', 'días')}` : ''}.</p>
+        <p class="ayuda" style="margin:0">Puedes anotar cambios igualmente, por ejemplo si se repara un hidrante. Quedan como revisión puntual.</p>`;
+    const pers = (ini && ini.personal) || [];
+    $('quienChips').innerHTML = pers.map((p) => { const n = p.apodo || p.nombre; return `<button class="chip" data-persona="${esc(n)}" aria-pressed="${quien.personas.indexOf(n) >= 0}" title="${esc(p.nombre)}">${esc(n)}</button>`; }).join('') || '<span class="ayuda">No hay personal en la hoja.</span>';
+    if (document.activeElement !== $('quienOtros')) $('quienOtros').value = quien.otros;
+    pintarListaRev();
+    pintarBarra();
+  }
+  const FILTROS = {
+    pend: ['Pendientes', (h, c) => !revisadoEn(h, c)], hechos: ['Revisados', (h, c) => revisadoEn(h, c)], todos: ['Todos', () => true],
+    prob: ['Con problemas', (h) => h.c === 'ko' || h.c === 'inc'], dudas: ['No localizados o sin datos', (h) => h.c === 'nl' || h.c === 'sd']
+  };
+  function pintarListaRev() {
+    const camp = campanaDe(revFecha);
+    const claves = Object.keys(FILTROS).filter((k) => camp || (k !== 'pend' && k !== 'hechos'));
+    if (claves.indexOf(revFiltro) < 0) revFiltro = camp ? 'pend' : 'todos';
+    $('revFiltros').innerHTML = claves.map((k) => `<button class="chip f" data-rf="${k}" aria-pressed="${k === revFiltro}">${FILTROS[k][0]} ${H.filter((h) => FILTROS[k][1](h, camp)).length}</button>`).join('');
+    const q = norm($('revBuscar').value);
+    const orden = $('revOrden').value;
+    const L2 = H.filter((h) => FILTROS[revFiltro][1](h, camp) && (!q || norm(h.id + ' ' + h.ubicacion).includes(q)));
+    const calle = (h) => h.ubicacion.replace(/^(calle|avenida|plaza|camino|travesía|barriada|carretera)\s+(de la |del |de las |de los |de |la |las |los |el )?/i, '');
+    const cmp = { calle: (a, b) => calle(a).localeCompare(calle(b), 'es', { numeric: true }) || a.id.localeCompare(b.id), id: (a, b) => a.id.localeCompare(b.id),
+      antigua: (a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id), cerca: (a, b) => yo ? (a.lat == null ? 9e9 : distancia(yo, a)) - (b.lat == null ? 9e9 : distancia(yo, b)) : 0 }[orden];
+    L2.sort(cmp);
+    $('revCuenta').textContent = L2.length ? plural(L2.length, 'hidrante', 'hidrantes') : '';
+    $('revItems').innerHTML = L2.map((h) => {
+      const hecho = revisadoEn(h, camp);
+      const dch = orden === 'cerca' && yo && h.lat != null ? `<b>${metros(distancia(yo, h))}</b>` : hecho ? `<span class="hecho">✓ ${esc(h.fecha.slice(0, 5))}</span>${h.pendiente ? '<br>sin enviar' : ''}` : esc(h.fecha || 'sin fecha');
+      return `<li id="li-${esc(h.id)}"><button class="fila-h" data-revisar="${esc(h.id)}">${pin(h.c)}<span class="tx"><b>${esc(h.ubicacion)}</b><small>${esc(h.id)}${h.c !== 'ok' ? ` · <span class="t-${h.c}">${esc(h.c === 'sd' ? 'Sin datos' : problema(h))}</span>` : ''}</small></span><span class="dch">${dch}</span></button></li>`;
+    }).join('') || `<li class="vacia">${revFiltro === 'pend' && !q ? 'No queda ningún hidrante por revisar en esta campaña ✓' : 'Ningún hidrante coincide.'}</li>`;
+  }
+  async function cambiarOrden() {
+    store.set('orden', $('revOrden').value);
+    if ($('revOrden').value === 'cerca' && !yo) {
+      try { $('revCuenta').textContent = 'Buscando tu posición…'; await ubicarme(); }
+      catch (e) { toast(e.message); $('revOrden').value = 'calle'; store.set('orden', 'calle'); }
+    }
+    pintarListaRev();
+  }
+
+  /* ---- Formulario ---- */
+  const CLAVES = ['estado', 'motivo', 'incidencias'].concat(CAMPOS.map((c) => c.k));
+  function abrirForm(id) {
+    const h = hid(id); if (!h) return;
+    $('ficha').hidden = true;
+    if (vistaActual === 'revision' && !$('revLista').hidden) revScroll = window.scrollY;
+    if (vistaActual !== 'revision') { mostrar('revision', true); revScroll = 0; }
+    const base = {}; CLAVES.forEach((k) => { base[k] = h[k] || ''; });
+    const b = store.get('borrador.' + id, null);
+    F = { id, base, v: Object.assign({}, base, b && Date.now() - b.t < 3 * 864e5 ? b.v : {}) };
+    if (['Operativo', 'No operativo', 'No localizado'].indexOf(F.v.estado) < 0) F.v.estado = '';
+    pintarForm(h);
+    window.scrollTo(0, 0);
+  }
+  const cambiosF = () => { const c = {}; CLAVES.forEach((k) => { const a = String(F.v[k] || '').trim(); if (a !== String(F.base[k] || '').trim()) c[k] = a; }); if (F.v.estado !== 'No operativo' && F.base.motivo) c.motivo = ''; return c; };
+  function campoHtml(c) {
+    const v = F.v[c.k] || '', mod = v !== (F.base[c.k] || '');
+    const at = `id="f-${c.k}" data-k="${c.k}" autocomplete="off"`;
+    return `<div class="campo${mod ? ' cambiado' : ''}" data-campo="${c.k}"><label for="f-${c.k}">${c.t}</label>${c.area
+      ? `<textarea ${at} class="corta" maxlength="1500" placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`
+      : `<input type="text" ${at} maxlength="200"${c.tipo === 'num' ? ' inputmode="decimal"' : ''}${c.lista ? ` list="l-${c.k}"` : ''} value="${esc(v)}">${c.lista ? `<datalist id="l-${c.k}">${c.lista.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`}</div>`;
+  }
+  function pintarForm(h) {
+    $('revLista').hidden = true; $('revForm').hidden = false;
+    const s = F.v.estado;
+    const bt = (val, cls) => `<button class="${cls}" data-estado="${val}" aria-pressed="${s === val}">${val}</button>`;
+    $('revForm').innerHTML = `<button class="volver" data-volver-lista>← Lista de hidrantes</button>
+      <div class="panel"><div class="ficha-cab">${pin(h.c)}<div class="tx"><span class="cod">${esc(h.id)}</span><b>${esc(h.ubicacion)}</b></div><button class="btn peq" data-ficha="${esc(h.id)}">Ficha</button></div>
+        <p class="ayuda" style="margin:10px 0 0">Última revisión: ${esc(h.fecha || 'sin fecha')}${h.por ? ' · ' + esc(h.por) : ''}. Constaba como ${esc(EST[h.c].t.toLowerCase())}.</p>
+        ${h.estado !== 'Sin datos' && F.base.estado ? '<div class="acciones" style="margin-top:12px"><button class="btn ancho2" data-igual>Todo sigue igual</button></div>' : ''}</div>
+      <div class="panel"><h2>Estado</h2>
+        <div class="seg" role="group" aria-label="Estado">${bt('Operativo', 's-ok')}${bt('No operativo', 's-ko')}${bt('No localizado', 's-nl')}</div>
+        <div class="campo${F.v.motivo !== F.base.motivo ? ' cambiado' : ''}" data-campo="motivo" style="margin-top:16px"${s === 'No operativo' ? '' : ' hidden'}><label for="f-motivo">Por qué no funciona</label>
+          <textarea id="f-motivo" data-k="motivo" class="corta" maxlength="1500" placeholder="Ej.: la tapadera no abre">${esc(F.v.motivo)}</textarea></div>
+        <div class="campo${F.v.incidencias !== F.base.incidencias ? ' cambiado' : ''}" data-campo="incidencias" style="margin:16px 0 0"><label for="f-incidencias">Incidencias</label>
+          <div><textarea id="f-incidencias" data-k="incidencias" class="corta" maxlength="1500" placeholder="Lo que haya que arreglar aunque funcione. Ej.: falta la tapa de registro">${esc(F.v.incidencias)}</textarea>
+          <p class="ayuda" style="margin:4px 0 0">Sale en el escrito al Ayuntamiento. Bórralo cuando esté resuelto.</p></div></div></div>
+      <div class="panel"><h2>Datos del hidrante</h2><div class="dos">${CAMPOS.filter((c) => c.medio).map(campoHtml).join('')}</div>${CAMPOS.filter((c) => !c.medio).map(campoHtml).join('')}</div>
+      <div class="panel"><h2>Revisión</h2><p class="info" style="margin:0">${esc(fechaTexto(revFecha))} · ${textoQuien() ? esc(textoQuien()) : '<span class="t-inc">falta indicar quién revisa</span>'}</p>
+        <div class="acciones" style="margin-top:14px"><button class="btn primary ancho" data-guardar>Guardar revisión</button></div><div class="aviso" id="avisoForm"></div></div>`;
+    pintarBarra();
+  }
+  function guardarBorrador() { store.set('borrador.' + F.id, { t: Date.now(), v: F.v }); }
+  function cerrarForm(id) {
+    F = null; pintarRevision();
+    window.scrollTo(0, revScroll);
+    const li = id && document.getElementById('li-' + id); if (li) li.classList.add('foco');
+  }
+  async function guardarRevision(igual) {
+    if (!F) return;
+    const por = textoQuien();
+    if (!por) {
+      aviso('Indica quién revisa en la lista de hidrantes. Lo que has escrito se conserva.', 'err', 'avisoForm', 0);
+      const ok = await confirmar('Falta quién revisa', 'Elige quién hace la revisión en la pantalla de la lista. Lo que has escrito aquí se conserva.', 'Ir a elegirlo', 'Seguir aquí');
+      if (ok) { cerrarForm(); revScroll = 0; window.scrollTo(0, 0); }
+      return;
+    }
+    if (igual && Object.keys(cambiosF()).length && !(await confirmar('Hay cambios sin guardar', 'Has modificado algún campo. Si continúas se guarda como si todo siguiera igual y esos cambios se pierden.', 'Guardar sin cambios', 'Volver'))) return;
+    const cambios = igual ? {} : cambiosF();
+    if (!igual) {
+      if (!F.v.estado) { aviso('Elige el estado del hidrante.', 'err', 'avisoForm', 0); document.querySelector('.seg').scrollIntoView({ block: 'center' }); toast('Elige el estado del hidrante'); return; }
+      if (F.v.estado === 'No operativo' && !F.v.motivo.trim()) {
+        aviso('Escribe por qué no funciona: hace falta para el escrito al Ayuntamiento.', 'err', 'avisoForm', 0);
+        document.querySelector('[data-campo=motivo]').classList.add('falta'); $('f-motivo').focus(); toast('Falta el motivo'); return;
+      }
+    }
+    const h = hid(F.id);
+    cola.push({ uid: nuevoUid(), id: F.id, ubicacion: h.ubicacion, fecha: revFecha, por, cambios, creado: Date.now() });
+    if (!store.set('cola', cola)) { cola.pop(); aviso('No hay espacio en este dispositivo para guardar la revisión.', 'err', 'avisoForm', 0); return; }
+    store.del('borrador.' + F.id);
+    const id = F.id;
+    reconstruir();
+    cerrarForm(id);
+    toast(Object.keys(cambios).length ? `Guardado: ${plural(Object.keys(cambios).length, 'cambio', 'cambios')}` : 'Guardado sin cambios');
+    procesarCola();
+  }
+  function pintarBarra() {
+    const camp = campanaDe(revFecha || hoyISO());
+    const ver = vistaActual === 'revision' && H.length > 0 && (!!F || !!camp);
+    $('barra').hidden = !ver;
+    document.body.classList.toggle('con-barra', ver);
+    if (!ver) return;
+    const hechos = H.filter((h) => revisadoEn(h, camp)).length;
+    $('bTexto').innerHTML = F ? `<span><b>${esc(F.id)}</b></span><span>${plural(Object.keys(cambiosF()).length, 'cambio', 'cambios')}</span>` : `<span><b>${hechos}</b> / ${H.length} revisados</span><span>${esc(nombreCamp(camp))}</span>`;
+    $('bBarra').hidden = !camp;
+    $('bBar').style.width = (H.length ? Math.round(100 * hechos / H.length) : 0) + '%';
+    $('btnGuardarBarra').hidden = !F;
+  }
+
+  /* ---------------- Envío ---------------- */
+  async function procesarCola() {
+    pintarEstado();
+    if (enviando || !cola.length || !cfg.url) return;
+    enviando = true; pintarEstado();
+    let total = 0, viejas = 0, error = null;
+    try {
+      for (let i = 0; i < 12; i++) {
+        const lote = cola.filter((q) => !q.error).slice(0, 10);
+        if (!lote.length) break;
+        const j = await apiPost({ accion: 'guardar', revisiones: lote.map(({ uid, id, fecha, por, cambios, creado }) => ({ uid, id, fecha, por, cambios, creado })) });
+        const hechos = new Set(j.procesados || []);
+        (j.errores || []).forEach((er) => { const q = cola.find((x) => x.uid === er.uid); if (q) q.error = er.error; });
+        // Se incorporan a la copia local para que no desaparezcan hasta la próxima lectura
+        lote.filter((q) => hechos.has(q.uid) && (j.noAplicadas || []).indexOf(q.uid) < 0).forEach((q) => {
+          const r = ini && ini.hidrantes.find((x) => x.id === q.id);
+          if (r) { Object.assign(r, q.cambios); if (r.estado !== 'No operativo') r.motivo = ''; r.fecha = esp(q.fecha); r.por = q.por; }
+        });
+        viejas += (j.noAplicadas || []).length;
+        cola = cola.filter((q) => !hechos.has(q.uid));
+        store.set('cola', cola); if (ini) store.set('inicio', ini);
+        total += hechos.size;
+        if (!hechos.size) break;
+      }
+      ultimoError = null;
+    } catch (e) { error = e; ultimoError = e; }
+    enviando = false;
+    pintarEstado();
+    const conError = cola.filter((q) => q.error);
+    if (error) toast(error.token ? 'Token incorrecto: revísalo en Ajustes. La revisión sigue guardada en el dispositivo.' : `Pendiente de envío (${errorLegible(error)}). Se reintentará.`);
+    else if (conError.length) { store.set('cola', cola); toast(`No se pudo guardar: ${conError[0].error}. Revísalo en Ajustes → Envíos pendientes.`); }
+    else if (viejas) toast('Hay una revisión posterior en la hoja: la tuya queda solo en el historial.');
+    else if (total) toast(total === 1 ? 'Revisión guardada en la hoja ✓' : `${total} revisiones guardadas ✓`);
+    if (total) cargarInicio(true);
+  }
+
+  /* =========================================================
+   *  INFORME
+   * ========================================================= */
+  function datosInforme() {
+    const hoy = hoyISO();
+    const n = {}; ORDEN_EST.forEach((c) => { n[c] = cuenta(c); });
+    const edad = [['Menos de 3 meses', 0], ['De 3 a 12 meses', 0], ['De 1 a 2 años', 0], ['Más de 2 años', 0], ['Sin fecha', 0]];
+    H.forEach((h) => { if (!h.iso) { edad[4][1]++; return; } const d = diasEntre(h.iso, hoy); edad[d <= 92 ? 0 : d <= 365 ? 1 : d <= 730 ? 2 : 3][1]++; });
+    const con = (k) => H.filter((h) => String(h[k] || '').trim()).length;
+    return { n, total: H.length, edad, datos: [['Fecha de revisión', con('fecha')], ['Presión', con('presion')], ['Racor', con('racor')], ['Salidas', con('salidas')], ['Tipo', con('tipo')], ['Fotos en My Maps', H.filter((h) => h.nfotos).length]] };
+  }
+  function resumenTexto(D) {
+    const n = D.n, pct = (x) => Math.round(100 * x / D.total);
+    const fr = [`La red de hidrantes de ${conf().municipio || 'el municipio'} tiene ${D.total} hidrantes registrados. ${n.ok + n.inc} constan como operativos (${pct(n.ok + n.inc)} %)${n.inc ? `, ${n.inc} de ellos con alguna incidencia` : ''}, y ${n.ko} como no operativos (${pct(n.ko)} %).`];
+    const r = []; if (n.nl) r.push(`${n.nl} sin localizar`); if (n.sd) r.push(`${n.sd} sin datos`);
+    if (r.length) fr.push(`Además hay ${r.join(' y ')}.`);
+    const viejos = D.edad[2][1] + D.edad[3][1];
+    if (viejos) fr.push(`${viejos === D.total ? 'Todos llevan' : plural(viejos, 'lleva', 'llevan')} más de un año sin revisar, así que su estado actual puede ser otro.`);
+    return fr.join(' ');
+  }
+  function pintarInforme() {
+    const D = datosInforme(), hoy = hoyISO(), camp = campanaDe(hoy);
+    const bar = (filas, max) => `<div class="hbar">${filas.map(([t, v]) => `<span>${esc(t)}</span><span class="p" data-tip="${esc(t)}: ${v} de ${D.total}"><i class="${v ? '' : 'cero'}" style="width:${max ? 100 * v / max : 0}%"></i></span><span class="v">${v}${max === D.total ? ` <span class="ayuda">/ ${D.total}</span>` : ''}</span>`).join('')}</div>`;
+    const tabla = (L2, cab, fila, cls = ' lista') => `<div class="desliza"><table class="inf${cls}"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${L2.map(fila).join('')}</tbody></table></div>`;
+    const base = (h) => `<td class="cod">${esc(h.id)}</td><td class="ubi">${esc(h.ubicacion)}</td>`;
+    const fec = (h) => `<td class="fec">${esc(h.fecha || 'sin fecha')}</td>`;
+    const ko = H.filter((h) => h.c === 'ko'), inc = H.filter((h) => h.c === 'inc'), dud = H.filter((h) => h.c === 'nl' || h.c === 'sd');
+    const camps = (ini.campanas || []).filter((c) => c.campana !== camp);
+    if (camp) camps.unshift({ campana: camp, revisados: H.filter((h) => revisadoEn(h, camp)).length, operativos: H.filter((h) => revisadoEn(h, camp) && h.estado === 'Operativo').length, incidencias: H.filter((h) => revisadoEn(h, camp) && h.c === 'inc').length, noOperativos: H.filter((h) => revisadoEn(h, camp) && h.c === 'ko').length, noLocalizados: H.filter((h) => revisadoEn(h, camp) && h.c === 'nl').length, curso: true });
+    $('infCuerpo').innerHTML = `
+      <h1 class="solo-print">Red de hidrantes de ${esc(conf().municipio || '')}. Informe de situación</h1>
+      <div class="panel"><div class="cab-lista"><h2>Situación de la red</h2><span class="ayuda">${esc(fechaTexto(hoy))}</span></div>
+        <p class="info" style="margin:10px 0 0">${esc(resumenTexto(D))}</p>
+        <div class="kpis"><div class="kpi k-tot"><b>${D.total}</b><span>hidrantes</span></div><div class="kpi k-ok"><b>${D.n.ok}</b><span>operativos sin incidencias</span></div>
+          <div class="kpi k-inc"><b>${D.n.inc}</b><span>operativos con incidencia</span></div><div class="kpi k-ko"><b>${D.n.ko}</b><span>no operativos</span></div><div class="kpi k-nl"><b>${D.n.nl + D.n.sd}</b><span>sin localizar o sin datos</span></div></div>
+        <div class="apilada" role="img" aria-label="${ORDEN_EST.map((c) => EST[c].t + ': ' + D.n[c]).join(', ')}">${ORDEN_EST.filter((c) => D.n[c]).map((c) => `<i class="s-bg-${c}" style="flex:${D.n[c]} 1 0" data-tip="${EST[c].t}: ${D.n[c]} (${Math.round(100 * D.n[c] / D.total)} %)"></i>`).join('')}</div>
+        <div class="leyenda">${ORDEN_EST.filter((c) => D.n[c]).map((c) => `<span>${pin(c, true)}${EST[c].t}: <b>${D.n[c]}</b></span>`).join('')}</div>
+        <div class="acciones noprint" style="margin-top:18px"><button class="btn primary" data-inf="pdf">Imprimir / PDF</button><button class="btn" data-inf="copiar">Copiar resumen</button></div></div>
+      <div class="panel"><h2>Tiempo desde la última revisión</h2>${bar(D.edad, Math.max(1, ...D.edad.map((x) => x[1])))}</div>
+      <div class="panel"><h2>Campañas</h2>${camps.length ? tabla(camps, ['Campaña', 'Revisados', 'Operativos', 'Con incidencia', 'No operativos', 'No localizados'], (c) => `<tr><td>${esc(nombreCamp(c.campana))}${c.curso ? ' (en curso)' : ''}</td><td>${c.revisados} de ${D.total}</td><td>${c.operativos}</td><td>${c.incidencias}</td><td>${c.noOperativos}</td><td>${c.noLocalizados}</td></tr>`, ' camp')
+        : `<p class="info" style="margin:0">Aún no se ha hecho ninguna campaña con la app. La primera será la de ${esc(nombreCamp(proximaCampana(hoy)))}.</p>`}</div>
+      <div class="panel"><h2>No operativos (${ko.length})</h2>${ko.length ? tabla(ko, ['Código', 'Ubicación', 'Motivo', 'Revisado'], (h) => `<tr>${base(h)}<td>${esc(problema(h))}</td>${fec(h)}</tr>`) : '<p class="vacia">Ninguno.</p>'}</div>
+      <div class="panel"><h2>Operativos con incidencia (${inc.length})</h2>${inc.length ? tabla(inc, ['Código', 'Ubicación', 'Incidencia', 'Revisado'], (h) => `<tr>${base(h)}<td>${esc(problema(h))}</td>${fec(h)}</tr>`) : '<p class="vacia">Ninguno.</p>'}</div>
+      <div class="panel"><h2>No localizados y sin datos (${dud.length})</h2>${dud.length ? tabla(dud, ['Código', 'Ubicación', 'Estado', 'Revisado'], (h) => `<tr>${base(h)}<td>${EST[h.c].t}</td>${fec(h)}</tr>`) : '<p class="vacia">Ninguno.</p>'}</div>
+      <div class="panel"><h2>Datos técnicos anotados</h2>${bar(D.datos, D.total)}</div>`;
+  }
+  function informeEnTexto() {
+    const D = datosInforme();
+    const l = [`RED DE HIDRANTES · ${String(conf().municipio || '').toUpperCase()} · ${esp(hoyISO())}`, '', resumenTexto(D)];
+    [['ko', 'NO OPERATIVOS'], ['inc', 'OPERATIVOS CON INCIDENCIA'], ['nl', 'NO LOCALIZADOS']].forEach(([c, t]) => {
+      const L2 = H.filter((h) => h.c === c); if (!L2.length) return;
+      l.push('', `${t} (${L2.length})`); L2.forEach((h) => l.push(`- ${h.id} · ${h.ubicacion}: ${problema(h)}`));
+    });
+    return l.join('\n');
+  }
+
+  /* =========================================================
+   *  ESCRITO AL AYUNTAMIENTO
+   * ========================================================= */
+  /** Propone qué pedir según lo anotado. Se puede cambiar a mano en cada hidrante. */
+  function actuacion(h) {
+    if (escrito.act && escrito.act[h.id] != null) return escrito.act[h.id];
+    const t = norm(problema(h)), a = [];
+    const si = (re, txt) => { if (re.test(t) && a.indexOf(txt) < 0) a.push(txt); };
+    si(/CIMENTAD/, 'descubrir el registro');
+    si(/NO ABRE/, 'desbloquear o sustituir la tapa de registro');
+    si(/FALTA LA TAPA/, 'reponer la tapa de registro');
+    si(/RAICES|SANEAMIENTO/, 'limpiar de raíces la arqueta y la tubería');
+    si(/ARIDOS|TAPONAD/, 'limpiar la tubería');
+    si(/SALIDA DE AGUA ESTA TAPADA/, 'destapar la salida de agua');
+    si(/ADAPTADOR/, 'reponer el adaptador');
+    si(/FALTA EL RACOR/, 'reponer el racor');
+    si(/RACOR CIEGO/, 'colocar un racor ciego');
+    si(/RACOR.*MAL ESTADO/, 'sustituir el racor en mal estado');
+    si(/CESPED/, 'retirar el césped artificial que lo cubre');
+    si(/CONTENEDOR/, 'cambiar de sitio los contenedores que lo tapan');
+    si(/CARRIL BICI/, 'garantizar que se puede acceder al hidrante');
+    if (h.c === 'ko') a.push(a.length ? 'comprobar que funciona' : 'averiguar la causa y ponerlo en servicio');
+    if (h.c === 'nl') a.push('indicar su ubicación exacta o confirmar si existe');
+    if (!a.length) a.push('revisar y corregir la incidencia');
+    const ult = a.length - 1, s = ult ? a.slice(0, ult).join(', ') + (/ y /.test(a[ult - 1]) ? ', y ' : ' y ') + a[ult] : a[0];
+    return (s.charAt(0).toUpperCase() + s.slice(1) + '.').replace(/^Reponer (.+?)(, | y )reponer /, 'Reponer $1$2');
+  }
+  const GRUPOS = [['ko', 'Hidrantes no operativos'], ['inc', 'Hidrantes operativos con incidencias'], ['nl', 'Hidrantes no localizados']];
+  const fuera = (id) => !!(escrito.excl && escrito.excl[id]);
+  function textosBase() {
+    const D = datosInforme(), n = D.n, m = conf().municipio || 'el municipio';
+    return {
+      destinatario: conf().destinatario || '', remitente: conf().remitente || '', firmante: '', cargo: '', lugar: m,
+      asunto: 'Incidencias en la red municipal de hidrantes',
+      intro: `Desde el ${conf().remitente || 'Parque de Bomberos'} comunicamos las incidencias detectadas en la red de hidrantes de ${m}, para que se corrijan o se trasladen a la empresa que gestione el servicio de agua.\n\nDe los ${D.total} hidrantes registrados, ${n.ok + n.inc} constan como operativos (${n.inc} con alguna incidencia) y ${n.ko} como no operativos${n.nl ? `. Hay ${n.nl} que no se ${n.nl === 1 ? 'ha' : 'han'} podido localizar` : ''}${n.sd ? `${n.nl ? ' y' : '. Hay'} ${n.sd} sin datos` : ''}. Un hidrante que no funciona o al que no se puede acceder retrasa el suministro de agua a los vehículos durante un incendio.`,
+      cierre: 'Solicitamos que se nos avise cuando se repare cada hidrante, para comprobarlo y actualizar su estado. Quedamos a su disposición para visitar las ubicaciones que sea necesario.'
+    };
+  }
+  const tx = (k) => (escrito.tx && escrito.tx[k] != null ? escrito.tx[k] : textosBase()[k]);
+  function documento() {
+    return {
+      fecha: `${tx('lugar')}, ${fechaTexto(hoyISO())}`, destinatario: tx('destinatario'), remitente: tx('remitente'), asunto: tx('asunto'),
+      intro: tx('intro').split(/\n+/).map((s) => s.trim()).filter(Boolean), cierre: tx('cierre').split(/\n+/).map((s) => s.trim()).filter(Boolean),
+      firmante: tx('firmante'), cargo: tx('cargo'),
+      grupos: GRUPOS.map(([c, t]) => ({ titulo: t, filas: H.filter((h) => h.c === c && !fuera(h.id)).map((h) => ({ id: h.id, url: h.lat != null ? urlPunto(h) : '', ubicacion: h.ubicacion, problema: problema(h), fecha: h.fecha || 'sin fecha', actuacion: actuacion(h) })) }))
+        .filter((g) => g.filas.length).map((g, i) => Object.assign(g, { titulo: `${i + 1}. ${g.titulo} (${g.filas.length})` }))
+    };
+  }
+  function pintarEscrito() {
+    const ent = (k, t, extra = '') => `<div class="campo"><label for="e-${k}">${t}</label><input type="text" id="e-${k}" data-tx="${k}" value="${esc(tx(k))}" ${extra}></div>`;
+    const area = (k, t) => `<div class="campo"><label for="e-${k}">${t}</label><textarea id="e-${k}" data-tx="${k}" class="corta">${esc(tx(k))}</textarea></div>`;
+    const viejos = H.filter((h) => (h.c === 'ko' || h.c === 'inc' || h.c === 'nl') && !fuera(h.id) && (!h.iso || diasEntre(h.iso, hoyISO()) > 183)).length;
+    const abierto = document.querySelector('#escCuerpo details') ? document.querySelector('#escCuerpo details').open : false;
+    $('escCuerpo').innerHTML = `
+      ${viejos ? `<div class="panel" style="border-left:3px solid var(--naranja)"><p class="info" style="margin:0"><b>${plural(viejos, 'incidencia lleva', 'incidencias llevan')} más de seis meses sin comprobar.</b> Conviene revisarlas antes de enviar el escrito. El documento indica la fecha de la última revisión de cada hidrante.</p></div>` : ''}
+      <div class="acciones" style="margin-bottom:16px"><button class="btn primary ancho2" data-esc="word">Descargar en Word</button><button class="btn ancho2" data-esc="ver">Ver el documento ↓</button></div>
+      <div class="panel"><h2>Incidencias que se comunican</h2>
+        ${GRUPOS.map(([c, t]) => { const L2 = H.filter((h) => h.c === c); if (!L2.length) return ''; const dentro = L2.filter((h) => !fuera(h.id)).length;
+          return `<div class="grupo-cab"><h3>${t} (${dentro} de ${L2.length})</h3><button class="btn link" data-grupo="${c}" data-a="${dentro ? 'quitar' : 'poner'}">${dentro ? 'Quitar todos' : 'Poner todos'}</button></div>` + L2.map((h) => `<div class="inc-item${fuera(h.id) ? ' fuera' : ''}" data-inc="${esc(h.id)}">
+            <input type="checkbox" id="i-${esc(h.id)}" data-excl="${esc(h.id)}"${fuera(h.id) ? '' : ' checked'}><div><label for="i-${esc(h.id)}"><b>${esc(h.ubicacion)}</b> <span class="ayuda" style="white-space:nowrap">${esc(h.id)}</span></label>
+            <p>${esc(problema(h))} <span style="white-space:nowrap">(${esc(h.fecha || 'sin fecha')})</span></p>
+            <textarea rows="2" data-act="${esc(h.id)}" aria-label="Actuación solicitada para ${esc(h.id)}" maxlength="400">${esc(actuacion(h))}</textarea></div></div>`).join(''); }).join('') || '<p class="vacia">No hay incidencias que comunicar.</p>'}
+        <p class="ayuda" style="margin:12px 0 0">El recuadro es lo que se pide en cada caso: es una propuesta según lo anotado y se puede cambiar. La descripción del problema se cambia en Revisión.</p></div>
+      <details class="panel plegable"${abierto ? ' open' : ''}><summary>Datos y textos del escrito</summary>
+        ${ent('destinatario', 'Dirigido a')}${ent('remitente', 'Remitente')}${ent('firmante', 'Firma', 'list="l-firma" placeholder="Nombre y apellidos" autocomplete="off"')}<datalist id="l-firma">${((ini && ini.personal) || []).map((p) => `<option value="${esc(p.nombre)}">`).join('')}</datalist>
+        ${ent('cargo', 'Cargo')}${ent('lugar', 'Lugar')}${ent('asunto', 'Asunto')}${area('intro', 'Introducción')}${area('cierre', 'Cierre')}
+        <div class="acciones alinear"><button class="btn" data-restaurar>Restaurar los textos originales</button></div></details>
+      <h2 style="margin:22px 2px 10px">Vista previa</h2>`;
+    pintarPapel();
+    $('btnEscCompartir').hidden = !(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.docx', { type: MIME_DOCX })] }));
+  }
+  function pintarPapel() {
+    const d = documento();
+    $('papel').innerHTML = `<p style="text-align:right">${esc(d.fecha)}</p><p class="dest"><b>${esc(d.destinatario)}</b></p><p><b>Asunto:</b> ${esc(d.asunto)}</p>
+      ${d.intro.map((p) => `<p>${esc(p)}</p>`).join('')}
+      ${d.grupos.map((g) => `<h4>${esc(g.titulo)}</h4><table><colgroup><col style="width:17%"><col style="width:22%"><col style="width:32%"><col></colgroup><thead><tr><th>Código</th><th>Ubicación</th><th>Incidencia</th><th>Actuación solicitada</th></tr></thead><tbody>
+        ${g.filas.map((f) => `<tr><td>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.id)}</a>` : esc(f.id)}</td><td>${esc(f.ubicacion)}</td><td>${esc(f.problema)} Última revisión: ${esc(f.fecha)}.</td><td>${esc(f.actuacion)}</td></tr>`).join('')}</tbody></table>`).join('') || '<p><i>No hay incidencias seleccionadas.</i></p>'}
+      <p style="margin-top:14pt">El código de cada hidrante enlaza con su posición en Google Maps.</p>
+      <div class="junto">${d.cierre.map((p) => `<p>${esc(p)}</p>`).join('')}
+      <div class="firma"><p>Atentamente,</p><p style="margin-top:34pt">${d.firmante ? esc(d.firmante) + '<br>' : ''}${d.cargo ? esc(d.cargo) + '<br>' : ''}${esc(d.remitente)}</p></div></div>`;
+  }
+  function escritoEnTexto() {
+    const d = documento();
+    return [d.fecha, '', d.destinatario, '', 'Asunto: ' + d.asunto, ''].concat(d.intro.join('\n\n'), d.grupos.map((g) => '\n' + g.titulo + '\n' + g.filas.map((f) => `- ${f.id}, ${f.ubicacion}. ${f.problema} Última revisión: ${f.fecha}. Se solicita: ${f.actuacion}${f.url ? '\n  ' + f.url : ''}`).join('\n')), '', d.cierre.join('\n\n'), '', 'Atentamente,', '', [d.firmante, d.cargo, d.remitente].filter(Boolean).join('\n')).join('\n');
+  }
+  function guardarEscrito() { store.set('escrito', escrito); }
+
+  /* ---- Word (.docx) sin librerías ---- */
+  const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const TCRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = TCRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(archivos) {
+    const enc = new TextEncoder(), trozos = [], dir = []; let pos = 0;
+    const cab = (firma, campos) => { const tam = 4 + campos.reduce((a, [n]) => a + n, 0), b = new Uint8Array(tam), v = new DataView(b.buffer); v.setUint32(0, firma, true); let p = 4; campos.forEach(([n, x]) => { if (n === 2) v.setUint16(p, x, true); else v.setUint32(p, x, true); p += n; }); return b; };
+    archivos.forEach(([nombre, texto]) => {
+      const n = enc.encode(nombre), d = enc.encode(texto), crc = crc32(d);
+      const comun = [[2, 20], [2, 0x800], [2, 0], [2, 0], [2, 0x5A21], [4, crc], [4, d.length], [4, d.length], [2, n.length], [2, 0]];
+      const l = cab(0x04034b50, comun);
+      dir.push(cab(0x02014b50, [[2, 20]].concat(comun, [[2, 0], [2, 0], [2, 0], [4, 0], [4, pos]])), n);
+      trozos.push(l, n, d); pos += l.length + n.length + d.length;
+    });
+    const tam = dir.reduce((a, x) => a + x.length, 0);
+    return new Blob(trozos.concat(dir, [cab(0x06054b50, [[2, 0], [2, 0], [2, archivos.length], [2, archivos.length], [4, tam], [4, pos], [2, 0]])]), { type: MIME_DOCX });
+  }
+  function docx() {
+    const d = documento(), rels = [];
+    const x = (s) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const r = (t, o = {}) => `<w:r><w:rPr>${o.enlace ? '<w:rStyle w:val="Hyperlink"/>' : ''}${o.b ? '<w:b/>' : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr>${String(t).split('\n').map((l) => `<w:t xml:space="preserve">${x(l)}</w:t>`).join('<w:br/>')}</w:r>`;
+    const p = (runs, o = {}) => `<w:p><w:pPr>${o.st ? `<w:pStyle w:val="${o.st}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}${o.antes != null || o.desp != null ? `<w:spacing${o.antes != null ? ` w:before="${o.antes}"` : ''}${o.desp != null ? ` w:after="${o.desp}"` : ''}/>` : ''}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${runs}</w:p>`;
+    const enl = (t, url, o) => { rels.push(url); return `<w:hyperlink r:id="rEnl${rels.length}" w:history="1">${r(t, Object.assign({ enlace: true }, o))}</w:hyperlink>`; };
+    const AN = [1650, 2050, 3000, 2654];      // suma 9354 (A4 con márgenes de 2,25 cm)
+    const cel = (i, cont, cab) => `<w:tc><w:tcPr><w:tcW w:w="${AN[i]}" w:type="dxa"/>${cab ? '<w:shd w:val="clear" w:color="auto" w:fill="E9EFE9"/>' : ''}</w:tcPr>${p(cont, { desp: 0 })}</w:tc>`;
+    const t19 = { sz: 19 };
+    const tabla = (g) => `<w:tbl><w:tblPr><w:tblW w:w="9354" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${AN.map((a) => `<w:gridCol w:w="${a}"/>`).join('')}</w:tblGrid>
+      <w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${['Código', 'Ubicación', 'Incidencia', 'Actuación solicitada'].map((c, i) => cel(i, r(c, { b: true, sz: 19 }), true)).join('')}</w:tr>
+      ${g.filas.map((f) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cel(0, f.url ? enl(f.id, f.url, t19) : r(f.id, t19))}${cel(1, r(f.ubicacion, t19))}${cel(2, r(`${f.problema} Última revisión: ${f.fecha}.`, t19))}${cel(3, r(f.actuacion, t19))}</w:tr>`).join('')}</w:tbl>`;
+    const cuerpo = p(r(d.fecha), { jc: 'right', desp: 320 }) + p(r(d.destinatario, { b: true }), { desp: 320 }) + p(r('Asunto: ', { b: true }) + r(d.asunto), { desp: 240 })
+      + d.intro.map((s) => p(r(s))).join('')
+      + d.grupos.map((g) => p(r(g.titulo), { st: 'Ttulo2', keep: true }) + tabla(g)).join('')
+      + p(r('El código de cada hidrante enlaza con su posición en Google Maps.'), { antes: 240 }) + d.cierre.map((s) => p(r(s), { keep: true })).join('')
+      + p(r('Atentamente,'), { antes: 240, desp: 900, keep: true }) + p(r([d.firmante, d.cargo, d.remitente].filter(Boolean).join('\n')));
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
+    return zip([
+      ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+      ['_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
+      ['docProps/core.xml', `${X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(d.asunto)}</dc:title><dc:creator>${x(d.remitente)}</dc:creator><dc:language>es-ES</dc:language></cp:coreProperties>`],
+      ['word/styles.xml', `${X}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Ttulo2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="23"/></w:rPr></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1A4F8B"/><w:u w:val="single"/></w:rPr></w:style></w:styles>`],
+      ['word/footer1.xml', `${X}<w:ftr ${NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:t xml:space="preserve">Página </w:t></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="17"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`],
+      ['word/document.xml', `${X}<w:document ${NS}><w:body>${cuerpo}<w:sectPr><w:footerReference w:type="default" r:id="rPie"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1276" w:bottom="1276" w:left="1276" w:header="709" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+      ['word/_rels/document.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rEst" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rPie" Type="${R}/footer" Target="footer1.xml"/>${rels.map((u, i) => `<Relationship Id="rEnl${i + 1}" Type="${R}/hyperlink" Target="${x(u)}" TargetMode="External"/>`).join('')}</Relationships>`]
+    ]);
+  }
+  const nombreEscrito = () => `Incidencias hidrantes ${conf().municipio || ''} ${hoyISO()}.docx`.replace(/\s+/g, ' ');
+  function descargar(blob, nombre) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  async function copiar(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg || 'Copiado'); } catch (e) { toast('No se pudo copiar'); } }
+  function imprimir(titulo) { const t = document.title; document.title = titulo; window.print(); setTimeout(() => { document.title = t; }, 500); }
+
+  /* =========================================================
+   *  AJUSTES
+   * ========================================================= */
+  function cargarFormAjustes() {
+    $('cfgUrl').value = cfg.url; $('cfgToken').value = cfg.token;
+    $('cfgTema').value = store.get('tema', 'noche');
+    $('verApp').textContent = APP_VERSION;
+    pintarUpgrades(); pintarInstalar();
+  }
+  function leerFormConexion() { cfg.url = $('cfgUrl').value.trim(); cfg.token = $('cfgToken').value.trim(); store.set('cfg', cfg); }
+  async function guardarAjustes() {
+    leerFormConexion();
+    if (cfg.url && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(cfg.url)) aviso('Guardado, pero la URL no parece correcta: debe empezar por https://script.google.com/ y terminar en /exec.', 'warn', 'avisoCfg', 9000);
+    else aviso('Ajustes guardados.', 'ok');
+    pintarEstado();
+    if (cfg.url) { await cargarInicio(false); procesarCola(); }
+  }
+  async function probarConexion() {
+    leerFormConexion();
+    aviso('Probando…', 'warn', 'avisoCfg', 0);
+    try { const j = await apiGet({ action: 'ping' }); ultimoError = null; aviso(`Conexión correcta ✓ · hora del servidor ${j.servidor} · script ${j.version}`, 'ok', 'avisoCfg', 9000); }
+    catch (e) { ultimoError = e; aviso('Fallo de conexión: ' + errorLegible(e), 'err', 'avisoCfg', 10000); }
+    pintarEstado();
+  }
+  function aplicarTema(t) {
+    store.set('tema', t);
+    let real = t;
+    if (t === 'auto') real = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'claro' : 'noche';
+    document.documentElement.setAttribute('data-tema', real);
+  }
+  let avisoInstalar = null;
+  const instalada = () => (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+  function pintarInstalar() {
+    $('btnInstalar').hidden = !avisoInstalar || instalada();
+    $('infoInstalar').textContent = instalada() ? 'Abierta como aplicación instalada ✓'
+      : avisoInstalar ? 'Pulsa el botón para añadirla a la pantalla de inicio. Se abrirá a pantalla completa, sin la barra del navegador.'
+        : 'En Android: menú ⋮ de Chrome → «Instalar aplicación» o «Añadir a pantalla de inicio». En iPhone: Compartir → «Añadir a pantalla de inicio».';
+  }
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; pintarInstalar(); });
+  window.addEventListener('appinstalled', () => { avisoInstalar = null; pintarInstalar(); toast('Aplicación instalada'); });
+
+  /* ---------------- Upgrades ---------------- */
+  function pintarUpgrades() {
+    $('upList').innerHTML = upgrades.length
+      ? upgrades.map((u) => `<div class="up-item"><div class="t">${esc(u.texto)}<span class="d">${esc(fmtFecha(u.t))}</span></div><button class="x" data-up="${esc(u.id)}">Quitar</button></div>`).join('')
+      : '<div class="vacia">Sin ideas apuntadas.</div>';
+  }
+  function textoExport() {
+    const l = ['RED DE HIDRANTES — Exportación', 'Versión de la app: ' + APP_VERSION, 'Fecha de exportación: ' + fmtFecha(Date.now()), '',
+      '==================== PROMPT ORIGINAL ====================', $('promptOriginal').textContent.trim(), '', `==================== UPGRADES / IDEAS (${upgrades.length}) ====================`];
+    if (!upgrades.length) l.push('(ninguna)');
+    upgrades.forEach((u, i) => l.push(`${i + 1}. [${fmtFecha(u.t)}] ${u.texto}`));
+    return l.join('\n') + '\n';
+  }
+
+  /* =========================================================
+   *  Navegación
+   * ========================================================= */
+  function mostrar(v, sinPintar) {
+    if (v !== 'ajustes') vistaPrevia = v;
+    if (v !== 'revision' && F) F = null;                  // el borrador ya está guardado
+    vistaActual = v;
+    $('v-ajustes').hidden = v !== 'ajustes';
+    ocultarSinDatos(); pintarSinDatos();
+    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.v === v)));
+    $('btnMenu').setAttribute('aria-expanded', String(v === 'ajustes'));
+    $('menuTxt').textContent = v === 'ajustes' ? 'Cerrar' : 'Ajustes';
+    if (v === 'ajustes') cargarFormAjustes();
+    if (H.length && !sinPintar) {
+      if (v === 'mapa') pintarMapa();
+      if (v === 'revision') pintarRevision();
+      if (v === 'informe') pintarInforme();
+      if (v === 'escrito') pintarEscrito();
+    }
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- Eventos ---------------- */
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => mostrar(t.dataset.v)));
+  $('btnMenu').addEventListener('click', () => mostrar(vistaActual === 'ajustes' ? vistaPrevia : 'ajustes'));
+  $('btnVolver').addEventListener('click', () => mostrar(vistaPrevia));
+  // Botones que aparecen en varias vistas (mapa, ficha, listas)
+  document.addEventListener('click', (ev) => {
+    const t = ev.target; let b;
+    if ((b = t.closest('[data-ficha]'))) { abrirFicha(b.dataset.ficha); return; }
+    if ((b = t.closest('[data-revisar]'))) { abrirForm(b.dataset.revisar); return; }
+    if ((b = t.closest('[data-en-mapa]'))) { verEnMapa(b.dataset.enMapa); return; }
+    if ((b = t.closest('[data-ver]'))) { const h = hid(b.dataset.ver); if (mapa && h) { if (!marcas[h.id]) { visibles.add(h.c); $('mapaBuscar').value = ''; pintarMapa(); } mapa.setView([h.lat, h.lng], 18); marcas[h.id].openPopup(); $('mapa').scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
+    if (t.closest('[data-cerrar-ficha]') || t.id === 'ficha') { $('ficha').hidden = true; return; }
+    if (t.closest('[data-ir-ajustes]')) { mostrar('ajustes'); return; }
+    if (t.closest('[data-recargar]')) cargarInicio(true);
+  });
+  let tBus;
+  $('mapaBuscar').addEventListener('input', () => { clearTimeout(tBus); tBus = setTimeout(pintarMapa, 250); });
+  $('mapaFiltros').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-filtro]'); if (!b) return;
+    const c = b.dataset.filtro;
+    if (visibles.has(c)) visibles.delete(c); else visibles.add(c);
+    store.set('visibles', [...visibles]); pintarMapa();
+  });
+  $('btnCerca').addEventListener('click', masCercanos);
+  $('cerrarCerca').addEventListener('click', () => { $('panelCerca').hidden = true; });
+  $('btnVerTodo').addEventListener('click', () => { visibles = new Set(ORDEN_EST); store.set('visibles', ORDEN_EST); $('mapaBuscar').value = ''; encuadrado = false; if (mapa) mapa.closePopup(); pintarMapa(); });
+  $('googleCuerpo').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-g]'); if (!b) return;
+    if (b.dataset.g === 'ver') { verGoogle = !verGoogle; pintarGoogle(); }
+    if (b.dataset.g === 'hecho') guardarConfig('sincronizado', 'ahora', 'Anotado: My Maps está al día');
+    if (b.dataset.g === 'guardar') {
+      const u = $('mapaUrl').value.trim();
+      if (u && !midDe(u)) { aviso('No parece un enlace de My Maps. Copia la dirección del navegador con el mapa abierto: debe llevar «/maps/d/» y «mid=».', 'err', 'avisoGoogle', 0); return; }
+      guardarConfig('mapa', u, 'Enlace guardado en la hoja');
+    }
+  });
+
+  $('quienChips').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-persona]'); if (!b) return;
+    const n = b.dataset.persona, i = quien.personas.indexOf(n);
+    if (i >= 0) quien.personas.splice(i, 1); else quien.personas.push(n);
+    b.setAttribute('aria-pressed', String(i < 0)); guardarQuien();
+  });
+  $('quienOtros').addEventListener('input', () => { quien.otros = $('quienOtros').value; guardarQuien(); });
+  $('revFecha').addEventListener('change', () => { if ($('revFecha').value) { revFecha = $('revFecha').value; revFiltro = ''; pintarRevision(); } });
+  $('btnHoy').addEventListener('click', () => { revFecha = hoyISO(); revFiltro = ''; pintarRevision(); });
+  $('revRefrescar').addEventListener('click', async () => { toast((await cargarInicio(true)) ? 'Datos actualizados' : 'No se pudo actualizar: ' + errorLegible(ultimoError)); });
+  $('revFiltros').addEventListener('click', (ev) => { const b = ev.target.closest('[data-rf]'); if (b) { revFiltro = b.dataset.rf; pintarListaRev(); } });
+  $('revBuscar').addEventListener('input', pintarListaRev);
+  $('revOrden').addEventListener('change', cambiarOrden);
+  $('revForm').addEventListener('click', (ev) => {
+    const t = ev.target; let b;
+    if (t.closest('[data-volver-lista]')) { cerrarForm(F && F.id); return; }
+    if (t.closest('[data-igual]')) { guardarRevision(true); return; }
+    if (t.closest('[data-guardar]')) { guardarRevision(false); return; }
+    if ((b = t.closest('[data-estado]')) && F) {
+      F.v.estado = b.dataset.estado;
+      document.querySelectorAll('#revForm [data-estado]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      document.querySelector('[data-campo=motivo]').hidden = F.v.estado !== 'No operativo';
+      guardarBorrador(); pintarBarra();
+    }
+  });
+  $('revForm').addEventListener('input', (ev) => {
+    const k = ev.target.dataset.k; if (!k || !F) return;
+    F.v[k] = ev.target.value;
+    const c = ev.target.closest('[data-campo]');
+    c.classList.toggle('cambiado', F.v[k].trim() !== (F.base[k] || '').trim()); c.classList.remove('falta');
+    guardarBorrador(); pintarBarra();
+  });
+  $('btnGuardarBarra').addEventListener('click', () => guardarRevision(false));
+
+  $('infCuerpo').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-inf]'); if (!b) return;
+    if (b.dataset.inf === 'pdf') imprimir(`Informe hidrantes ${conf().municipio || ''} ${hoyISO()}`);
+    if (b.dataset.inf === 'copiar') copiar(informeEnTexto(), 'Resumen copiado');
+  });
+  $('escCuerpo').addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (t.dataset.tx) {
+      escrito.tx = escrito.tx || {}; escrito.tx[t.dataset.tx] = t.value;
+      if (t.dataset.tx === 'firmante') {       // rellena el cargo si la persona está en la hoja
+        const p = ((ini && ini.personal) || []).find((y) => norm(y.nombre) === norm(t.value));
+        if (p && p.cargo && !(escrito.tx.cargo || '').trim()) { escrito.tx.cargo = p.cargo; $('e-cargo').value = p.cargo; }
+      }
+    } else if (t.dataset.act) { escrito.act = escrito.act || {}; escrito.act[t.dataset.act] = t.value; if (!t.value.trim()) delete escrito.act[t.dataset.act]; } else return;
+    guardarEscrito(); pintarPapel();
+  });
+  $('escCuerpo').addEventListener('change', (ev) => {
+    const id = ev.target.dataset.excl; if (!id) return;
+    escrito.excl = escrito.excl || {};
+    if (ev.target.checked) delete escrito.excl[id]; else escrito.excl[id] = 1;
+    guardarEscrito(); const y = window.scrollY; pintarEscrito(); window.scrollTo(0, y);
+  });
+  $('escCuerpo').addEventListener('click', async (ev) => {
+    const g = ev.target.closest('[data-grupo]');
+    if (g) {
+      escrito.excl = escrito.excl || {};
+      H.filter((h) => h.c === g.dataset.grupo).forEach((h) => { if (g.dataset.a === 'quitar') escrito.excl[h.id] = 1; else delete escrito.excl[h.id]; });
+      guardarEscrito(); const y = window.scrollY; pintarEscrito(); window.scrollTo(0, y); return;
+    }
+    const e = ev.target.closest('[data-esc]');
+    if (e) { if (e.dataset.esc === 'word') descargar(docx(), nombreEscrito()); else $('papel').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (ev.target.closest('[data-restaurar]') && await confirmar('Restaurar los textos', 'Se pierden los cambios que hayas hecho en los textos, en las actuaciones y en las casillas.', 'Restaurar')) { escrito = {}; guardarEscrito(); pintarEscrito(); }
+  });
+  $('btnWord').addEventListener('click', () => descargar(docx(), nombreEscrito()));
+  $('btnEscPdf').addEventListener('click', () => imprimir(nombreEscrito().replace(/\.docx$/, '')));
+  $('btnEscCopiar').addEventListener('click', () => copiar(escritoEnTexto(), 'Texto copiado'));
+  $('btnEscCompartir').addEventListener('click', async () => { try { await navigator.share({ files: [new File([docx()], nombreEscrito(), { type: MIME_DOCX })], title: tx('asunto') }); } catch (e) { if (e.name !== 'AbortError') toast('No se pudo compartir'); } });
+
+  $('modalSi').addEventListener('click', () => cerrarModal(true));
+  $('modalNo').addEventListener('click', () => cerrarModal(false));
+  $('modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') cerrarModal(false); });
+  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape') return; if (!$('modal').hidden) cerrarModal(false); else $('ficha').hidden = true; });
+
+  $('btnGuardarCfg').addEventListener('click', guardarAjustes);
+  $('btnPing').addEventListener('click', probarConexion);
+  $('verToken').addEventListener('change', () => { $('cfgToken').type = $('verToken').checked ? 'text' : 'password'; });
+  $('cfgTema').addEventListener('change', () => aplicarTema($('cfgTema').value));
+  $('btnActualizar').addEventListener('click', () => cargarInicio(false).then((ok) => toast(ok ? 'Datos actualizados' : 'No se pudo actualizar')));
+  $('btnReintentar').addEventListener('click', () => { cola.forEach((q) => { delete q.error; }); store.set('cola', cola); procesarCola(); });
+  $('btnVaciarCola').addEventListener('click', async () => {
+    if (!cola.length || !(await confirmar('Descartar pendientes', `Se borrarán ${plural(cola.length, 'revisión', 'revisiones')} que aún no han llegado a la hoja. No se puede deshacer.`, 'Descartar'))) return;
+    cola = []; store.set('cola', cola); refrescar();
+  });
+  $('listaCola').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-qborrar]'); if (!b) return;
+    if (!(await confirmar('Descartar revisión', 'Esta revisión no ha llegado a la hoja. Si la descartas se pierde.', 'Descartar'))) return;
+    cola = cola.filter((q) => q.uid !== b.dataset.qborrar); store.set('cola', cola); refrescar();
+  });
+  $('btnUpAdd').addEventListener('click', () => {
+    const t = $('upTxt').value.trim(); if (!t) return;
+    upgrades.push({ id: nuevoUid(), texto: t, t: Date.now() });
+    store.set('upgrades', upgrades); $('upTxt').value = ''; pintarUpgrades(); toast('Idea guardada');
+  });
+  $('upList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-up]'); if (!b) return; upgrades = upgrades.filter((u) => u.id !== b.dataset.up); store.set('upgrades', upgrades); pintarUpgrades(); });
+  $('btnUpExport').addEventListener('click', () => descargar(new Blob([textoExport()], { type: 'text/plain;charset=utf-8' }), 'hidrantes-upgrades-' + hoyISO() + '.txt'));
+  $('btnUpCopy').addEventListener('click', () => copiar(textoExport()));
+  $('btnInstalar').addEventListener('click', async () => { if (!avisoInstalar) return; avisoInstalar.prompt(); try { await avisoInstalar.userChoice; } catch (e) {} avisoInstalar = null; pintarInstalar(); });
+  window.addEventListener('online', () => { pintarEstado(); procesarCola(); });
+  window.addEventListener('offline', pintarEstado);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (ini && Date.now() - (ini.t || 0) > 10 * 60000) cargarInicio(true);
+    procesarCola();
+  });
+
+  /* ---------------- Arranque ---------------- */
+  revFecha = hoyISO();
+  $('revOrden').value = ['calle', 'id', 'antigua'].indexOf(store.get('orden', 'calle')) >= 0 ? store.get('orden', 'calle') : 'calle';
+  reconstruir(); pintarEstado();
+  mostrar('mapa');
+  if (cfg.url) cargarInicio(true).then(procesarCola);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
